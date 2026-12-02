@@ -68,7 +68,9 @@ y = x * 2
 return y
 ```
 постусловие - `result=20`\
-Получили: $$ WP(body, ensures) = (x+3)\cdot 2 = 20 $$\
+Получим:\
+![img_2.png](img_2.png)
+\
 \
 ПРИМЕР2:
 ```python
@@ -79,7 +81,8 @@ else:
 ```
 Допустим, после выполнения мы хотим получить(наше постусловие): `y=10`
 
-Получим : 
-$$
-WP(\text{if } b \text{ then } C_1 \text{ else } C_2, Q) = (b \Rightarrow WP(C_1, Q)) \land (\neg b \Rightarrow WP(C_2, Q))
-$$
+Получим:\
+![img_1.png](img_1.png)
+
+
+
