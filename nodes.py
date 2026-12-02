@@ -1,0 +1,160 @@
+
+from dataclasses import dataclass
+from enum import Enum
+
+
+# ==========================================
+# TYPES
+# ==========================================
+
+class Type(Enum):
+    INT = "int"
+    BOOL = "bool"
+    REAL = "real"
+
+
+@dataclass
+class Parameter:
+    name: str
+    type: Type
+
+
+# ==========================================
+# BASE NODES
+# ==========================================
+
+class Expr:
+    """Арифметические выражения."""
+    pass
+
+
+class Formula:
+    """Логические выражения и условия."""
+    pass
+
+
+class Statement:
+    """Команды программы."""
+    pass
+
+
+# ==========================================
+# ARITHMETIC EXPRESSIONS
+# ==========================================
+
+class ArithmeticOp(Enum):
+    ADD = "+"
+    SUB = "-"
+    MUL = "*"
+
+
+@dataclass
+class IntConst(Expr):
+    value: int
+
+
+@dataclass
+class Variable(Expr):
+    name: str
+
+
+@dataclass
+class BinaryExpr(Expr):
+    op: ArithmeticOp
+    left: Expr
+    right: Expr
+
+
+# ==========================================
+# LOGICAL FORMULAS
+# ==========================================
+
+class CompareOp(Enum):
+    EQ = "=="
+    NE = "!="
+    LT = "<"
+    LE = "<="
+    GT = ">"
+    GE = ">="
+
+
+class LogicOp(Enum):
+    AND = "and"
+    OR = "or"
+
+
+@dataclass
+class BoolConst(Formula):
+    value: bool
+
+
+@dataclass
+class Compare(Formula):
+    op: CompareOp
+    left: Expr
+    right: Expr
+
+
+@dataclass
+class LogicExpr(Formula):
+    op: LogicOp
+    left: Formula
+    right: Formula
+
+
+@dataclass
+class Not(Formula):
+    operand: Formula
+
+
+# ==========================================
+# STATEMENTS
+# ==========================================
+
+@dataclass
+class Assign(Statement):
+    target: str
+    value: Expr
+
+
+@dataclass
+class Sequence(Statement):
+    statements: list[Statement]
+
+
+@dataclass
+class If(Statement):
+    condition: Formula
+    then_branch: Statement
+    else_branch: Statement
+
+
+@dataclass
+class Return(Statement):
+    value: Expr
+
+
+# ==========================================
+# SOURCE LOCATION (пригодится потом чтобы для каждого узла дерева добавить информацию где он находится в коде программы для вывода ошибок и т.д.)
+# ==========================================
+
+@dataclass
+class SourceLocation:
+    filename: str
+    line: int
+    column: int
+
+
+# ==========================================
+# PROGRAM
+# ==========================================
+
+@dataclass
+class Program:
+    name: str
+    parameters: list[Parameter]
+    variables: dict[str, Type]
+    requires: Formula
+    ensures: Formula
+    body: Statement
+    return_type: Type
