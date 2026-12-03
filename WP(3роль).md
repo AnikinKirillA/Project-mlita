@@ -84,5 +84,14 @@ else:
 Получим:\
 ![img_1.png](img_1.png)
 
-
-
+Итого выход программы это структура `LogicExpr(Formula)`
+\
+\
+Нужно реализовать (но так же могут быть ещё функции при необходимости)
+```python
+def calculate_wp(
+    statement: Statement,
+    postcondition: Formula
+) -> Formula:
+    ...
+```

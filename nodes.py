@@ -81,6 +81,7 @@ class CompareOp(Enum):
 class LogicOp(Enum):
     AND = "and"
     OR = "or"
+    IMPLIES = "implies"
 
 
 @dataclass
@@ -158,3 +159,27 @@ class Program:
     ensures: Formula
     body: Statement
     return_type: Type
+
+
+
+# ==========================================
+# VC GENERATOR
+# ==========================================
+
+class VCKind(Enum):
+    MAIN = "main"                                # Основное условие корректности программы
+
+    LOOP_INITIALIZATION = "loop_initialization"  # Проверка начального выполнения инварианта
+    LOOP_PRESERVATION = "loop_preservation"      # Проверка сохранения инварианта
+    LOOP_EXIT = "loop_exit"                      # Проверка постусловия после цикла
+
+    # пока не нужны
+    ASSERTION = "assertion"                      # Проверка пользовательского assert
+    TERMINATION = "termination"                  # Проверка завершения цикла
+
+
+@dataclass
+class VerificationCondition:
+    name: str
+    kind: VCKind
+    formula: Formula
