@@ -37,7 +37,7 @@ while condition:
 для этого нужно запустить это
 ```python
 wp = calculate_wp(loop.body, loop.invariant)
-VC_preserve = loop.invariant ∧ b -> wp
+VC_preserve = (loop.invariant ∧ b) -> wp
 ```
 `b` - условие проделжения цикла\
 `loop.body` - будет дан в дереве как поле\
