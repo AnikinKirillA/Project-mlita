@@ -37,11 +37,23 @@ while condition:
 для этого нужно запустить это
 ```python
 wp = calculate_wp(loop.body, loop.invariant)
+VC_preserve = loop.invariant ∧ b -> wp
 ```
+`b` - условие проделжения цикла\
 `loop.body` - будет дан в дереве как поле\
 `loop.invariant` - тоже будет дан в дереве\
 \
 Но ещё необходиом проверить услвоие перед циклом и после а как я пока что незнаю надо думать\
+Там что то типа нужно посчитать wp команд до цикла и wp команд после цикла
+
+```python
+wp = calculate_wp(commands_before_loop, loop.invariant)
+VC_init = requires -> wp
+```
+```python
+wp = calculate_wp(commands_after_loop, program.ensures)
+VC_exit = (loop.invariant ∧ not(b)) -> wp
+```
 \
 \
 В итоге нужно сделать такую функцию
