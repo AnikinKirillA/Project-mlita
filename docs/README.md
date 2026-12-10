@@ -36,9 +36,10 @@
 - Создать `__init__.py` в `src/<module_name>/` (можно пустым, см. src/verifier/)
 
 ## Команды для запуска:
-- Запуск программы
+- Запуск программы:
 ```bash
-python -m main / mlita
+python -m main
+app
 ```
 
 - Прогнать тесты:
