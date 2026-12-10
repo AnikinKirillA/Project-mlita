@@ -131,6 +131,13 @@ class If(Statement):
 
 
 @dataclass
+class While(Statement):
+    condition: Formula
+    invariant: Formula
+    body: Sequence
+
+
+@dataclass
 class Return(Statement):
     value: Expr
 
