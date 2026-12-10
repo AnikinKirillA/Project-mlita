@@ -1,11 +1,5 @@
----
-title: "Верификатор программ: теоретические основы"
-papersize: a4
-fontsize: 12pt
-mainfont: Times New Roman
-monofont: Consolas
-geometry: left=2.5cm,right=1.5cm,top=2cm,bottom=2cm
----
+# [Верификатор программ](https://docs.google.com/document/d/13kJ4TiMGvOOYHXz_vu3ybFTZ5ju2YFo-BrKMZioy6Ns/edit?tab=t.0)
+
 ## 1. Введение. Что проверяет верификатор
 
 Пусть программа получает число $x$ и возвращает число $y$, прибавляя к входу $3$:
