@@ -12,7 +12,7 @@ dependencies = []
 dev = ["pytest", "build"]
 
 [project.scripts]
-mlita = "main:main"
+app = "main:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
