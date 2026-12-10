@@ -190,3 +190,18 @@ class VerificationCondition:
     name: str
     kind: VCKind
     formula: Formula
+
+
+class VCStatus(Enum):
+    VALID = "valid"
+    INVALID = "invalid"
+    UNKNOWN = "unknown"
+
+
+@dataclass
+class VCResult:
+    name: str
+    kind: VCKind
+    status: VCStatus
+    counterexample: dict[str, str] | None = None
+    reason: str | None = None
