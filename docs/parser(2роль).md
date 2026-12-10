@@ -141,3 +141,31 @@ Program(
 Таким образом, `Program` является корневым узлом AST, а все остальные узлы образуют вложенные структуры.
 
 **Результат работы парсера:** объект `Program`, содержащий полное внутреннее представление проверяемой функции.
+
+
+
+
+## UPDATE
+добавлена нода while
+```python
+@dataclass
+class While(Statement):
+    condition: Formula
+    invariant: Formula
+    body: Sequence
+```
+необходимо добавить её обработку
+\
+пример как будет выглядить инвариантв программе(всегда идет следующей строкой после while)
+```python
+@requires("x == 7")
+@ensures("result == 10")
+def calculate(x: int) -> int:
+    y = x
+
+    while y < 10:
+        invariant(7 <= y and y <= 10)
+        y = y + 1
+
+    return y
+```

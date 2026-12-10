@@ -131,6 +131,13 @@ class If(Statement):
 
 
 @dataclass
+class While(Statement):
+    condition: Formula
+    invariant: Formula
+    body: Sequence
+
+
+@dataclass
 class Return(Statement):
     value: Expr
 
@@ -183,3 +190,18 @@ class VerificationCondition:
     name: str
     kind: VCKind
     formula: Formula
+
+
+class VCStatus(Enum):
+    VALID = "valid"
+    INVALID = "invalid"
+    UNKNOWN = "unknown"
+
+
+@dataclass
+class VCResult:
+    name: str
+    kind: VCKind
+    status: VCStatus
+    counterexample: dict[str, str] | None = None
+    reason: str | None = None
