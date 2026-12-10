@@ -32,7 +32,15 @@ return [
 while condition:
     body - какой то код неважно
 ```
-так же будет дан инвариант(как пока что хз но будет)\
+нода цикла while: 
+```python
+@dataclass
+class While(Statement):
+    condition: Formula
+    invariant: Formula
+    body: Sequence
+```
+
 Нужно проверить сохранение инварианта\
 для этого нужно запустить это
 ```python
