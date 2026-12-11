@@ -25,6 +25,7 @@ from .nodes import (
     Statement,
     Type,
     Variable,
+    While,
 )
 
 
@@ -162,11 +163,31 @@ class _Parser:
             return self.assignment(node.target, node.value, node.annotation)
         if isinstance(node, ast.If):
             return If(self.formula(node.test), self.block(node.body), self.block(node.orelse))
+        if isinstance(node, ast.While):
+            return self.while_statement(node)
         if isinstance(node, ast.Return) and node.value is not None:
             return Return(self.expression(node.value))
         if isinstance(node, ast.Pass):
             return Sequence([])
         raise self.error(node, f"Неподдерживаемая команда: {type(node).__name__}")
+
+    def while_statement(self, node: ast.While) -> While:
+        if node.orelse:
+            raise self.error(node.orelse[0], "Ветка else у цикла while не поддерживается")
+
+        marker, *statements = node.body
+        match marker:
+            case ast.Expr(value=ast.Call(func=ast.Name(id="invariant")) as call):
+                if len(call.args) != 1 or call.keywords:
+                    raise self.error(call, "invariant(...) ожидает одну формулу")
+            case _:
+                raise self.error(marker, "Первой командой в теле while должен быть invariant(...)")
+
+        return While(
+            condition=self.formula(node.test),
+            invariant=self.formula(call.args[0]),
+            body=Sequence([self.statement(stmt) for stmt in statements]),
+        )
 
     def block(self, statements: list[ast.stmt]) -> Statement:
         if len(statements) == 1:
