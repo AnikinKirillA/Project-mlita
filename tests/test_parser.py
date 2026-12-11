@@ -20,6 +20,7 @@ from verifier.nodes import (
     Sequence,
     Type,
     Variable,
+    While,
 )
 from verifier.parser import ParseError, parse_formula, parse_program
 
@@ -27,7 +28,7 @@ from verifier.parser import ParseError, parse_formula, parse_program
 # python3 -m unittest discover -s tests -v
 class ParserTests(unittest.TestCase):
     def test_architect_example(self):
-        source = Path(__file__).resolve().parents[1] / "examples" / "пример входа.py"
+        source = Path(__file__).resolve().parents[1] / "examples" / "program_01.txt"
         x = Variable("x")
         y = Variable("y")
         self.assertEqual(
@@ -50,6 +51,50 @@ class ParserTests(unittest.TestCase):
                 return_type=Type.INT,
             ),
         )
+
+    def test_while_with_invariant(self):
+        program = parse_program(dedent("""\
+            @requires("x == 7")
+            @ensures("result == 10")
+            def calculate(x: int) -> int:
+                y = x
+                while y < 10:
+                    invariant(7 <= y and y <= 10)
+                    y = y + 1
+                return y
+            """))
+        y = Variable("y")
+        self.assertEqual(program.body, Sequence([
+            Assign("y", Variable("x")),
+            While(
+                condition=Compare(CompareOp.LT, y, IntConst(10)),
+                invariant=LogicExpr(
+                    LogicOp.AND,
+                    Compare(CompareOp.LE, IntConst(7), y),
+                    Compare(CompareOp.LE, y, IntConst(10)),
+                ),
+                body=Sequence([Assign("y", BinaryExpr(ArithmeticOp.ADD, y, IntConst(1)))]),
+            ),
+            Return(y),
+        ]))
+
+    def test_nested_while_with_invariants(self):
+        program = parse_program(dedent("""\
+            @requires("True")
+            @ensures("True")
+            def f(x: int) -> int:
+                while x > 0:
+                    invariant(x >= 0)
+                    while x > 1:
+                        invariant(x >= 1)
+                        x = x - 1
+                    x = x - 1
+                return x
+            """))
+        outer = program.body.statements[0]
+        inner = outer.body.statements[0]
+        self.assertIsInstance(inner, While)
+        self.assertEqual(inner.invariant, parse_formula("x >= 1"))
 
     def test_formula_precedence_and_constants(self):
         self.assertEqual(
@@ -118,7 +163,11 @@ class ParserTests(unittest.TestCase):
         header = '@requires("True")\n@ensures("True")\n'
         signature = "def f(x: int) -> int:\n"
         cases = {
-            "loop": (header + signature + "    while x > 0:\n        x = x - 1", "While"),
+            "missing invariant": (header + signature + "    while x > 0:\n        x = x - 1", "Первой командой"),
+            "late invariant": (header + signature + "    while x > 0:\n        pass\n        invariant(True)", "Первой командой"),
+            "invariant arity": (header + signature + "    while x > 0:\n        invariant(True, False)", "одну формулу"),
+            "invariant string": (header + signature + '    while x > 0:\n        invariant("True")', "Ожидается сравнение"),
+            "while else": (header + signature + "    while x > 0:\n        invariant(True)\n    else:\n        pass", "Ветка else"),
             "import": ("import os\n" + header + signature + "    return x", "def"),
             "call": (header + signature + "    return f(x)", "арифметическое"),
             "division": (header + signature + "    return x / 2", "арифметическое"),
