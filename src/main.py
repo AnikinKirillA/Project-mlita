@@ -1,13 +1,44 @@
+import os
 import sys
 import argparse
 from pathlib import Path
 from gui.renderer import run_gui
-from verifier.parser import (
-    parse_program,
-    ParseError
+from verifier.nodes import (
+    Program,
+    VCKind,
+    VCStatus,
+    VCResult,
+    VerificationCondition
 )
+from verifier.parser import (
+    ParseError,
+    parse_program,
+)
+from verifier.vc_generator import VCGenerator
+from verifier.propositional_solver import check_propositional_vc
 
-def main():
+def supports_ansi() -> bool:
+    if os.environ.get("NO_COLOR"):
+        return False
+
+    if not hasattr(sys.stdout, "isatty") or not sys.stdout.isatty():
+        return False
+
+    if sys.platform == "win32":
+        if os.environ.get("WT_SESSION") or os.environ.get("TERM_PROGRAM") == "vscode":
+            return True
+
+    term = os.environ.get("TERM", "")
+    return term != "dumb"
+
+def to_red(s: str) -> str:
+    return "\x1b[31m" + s + "\x1b[0m"
+
+def to_green(s: str) -> str:
+    return "\x1b[32m" + s + "\x1b[0m"
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(
         prog='app',
         description='Верификатор программ'
@@ -15,7 +46,6 @@ def main():
 
     group = parser.add_mutually_exclusive_group()
     group.add_argument("-i", "--input_file", help="Любой текстовый файл с программой")
-    group.add_argument("-t", "--text", "--program", help="Текст программы в явном виде (Зависит от ОС, лучше исп. -i)")
     group.add_argument("-g", "--gui", action="store_true", help="Запуск программы в графическом режиме")
 
     args = parser.parse_args()
@@ -24,34 +54,67 @@ def main():
         parser.print_help()
         return 0
 
-    if(args.input_file):
+    if args.input_file:
+        COLOR = supports_ansi()
         path = Path(args.input_file)
 
         try:
-            program = parse_program(path.read_text(encoding="utf-8"), filename=str(path))
+            program: Program = parse_program(path.read_text(encoding="utf-8"), filename=str(path))
         except FileNotFoundError:
-            print(f"Файл '{path}' не найден!")
+            print(f"Файл '{path}' не найден.", file=sys.stderr)
             return 1
-        except IsADirectoryError:
-            print(f"Передана директория вместо файла!")
+        except OSError as exc:
+            print(f"Путь '{path}' не может быть прочитан - {exc}", file=sys.stderr)
             return 1
-        except ParseError:
-            print(f"Не удалось разобрать программу (TODO)!")
-            return 1
-
-        print("Программа разобрана корректно")
-
-    if(args.text):
-        try:
-            program = parse_program(str(args.text))
-        except ParseError:
-            print(f"Не удалось разобрать программу (TODO)!")
+        except ParseError as exc:
+            heading = "ОШИБКА ПАРСЕРА!"
+            heading = to_red(heading) if COLOR else heading
+            print(
+                f"{heading}\n"
+                f"Ошибка: {exc.msg}\n"
+                f"    {exc.lineno}| {exc.text}",
+                file=sys.stderr
+            )
             return 1
 
-        print("Программа разобрана корректно")
+        vc_gen = VCGenerator(program)
+        vc_list: list[VerificationCondition] = vc_gen.generate()
 
-    if(args.gui):
+        vc_dpll: list[VCResult | None] = []
+        for vc in vc_list:
+            vc_dpll.append(check_propositional_vc(vc, program))
+
+        verification_status: VCStatus = VCStatus.UNKNOWN
+        
+        if any(vc is not None and vc.status is VCStatus.INVALID for vc in vc_dpll):
+            verification_status = VCStatus.INVALID
+        elif all(vc is not None and vc.status is VCStatus.VALID for vc in vc_dpll):
+            verification_status = VCStatus.VALID
+
+        if verification_status == VCStatus.VALID:
+            heading = "Программа прошла проверку!"
+            heading = to_green(heading) if COLOR else heading
+            print(heading)
+        elif verification_status == VCStatus.INVALID:
+            heading = "Программа не прошла проверку!"
+            heading = to_red(heading) if COLOR else heading
+            print(heading)
+
+            vc_invalid = [vc for vc in vc_dpll if vc is not None and vc.status is VCStatus.INVALID]
+            for vc in vc_invalid:
+                print(f"{vc.name}")
+                if vc.counterexample is not None:
+                    print("    Контрпример:\n")
+                    for var, val in vc.counterexample.items():
+                        print(f"    {var} = {val}\n")
+        else:
+            print("Корректность программы не может быть установлена.")
+
+    if args.gui:
         run_gui()
+
+    return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

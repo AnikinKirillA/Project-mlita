@@ -1,0 +1,8 @@
+@requires("True or False")
+@ensures("False")
+def check_boolean(flag: bool) -> bool:
+    while True and not True:
+        invariant(not False and (True or False))
+        pass
+
+    return flag
