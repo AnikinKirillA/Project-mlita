@@ -12,6 +12,7 @@ from .nodes import (
     LogicOp,
     Not,
     Program,
+    Return,
     Sequence,
     Statement,
     VerificationCondition,
@@ -66,7 +67,11 @@ def _contains_while(statement: Statement) -> bool:
             return False
 
 
-def _calculate_vc_wp(statement: Statement, postcondition: Formula) -> Formula:
+def _calculate_vc_wp(
+    statement: Statement,
+    postcondition: Formula,
+    return_postcondition: Formula | None = None,
+) -> Formula:
     """WP-подобное преобразование для тела, содержащего вложенный цикл.
 
     Обычный calculate_wp теряет постусловие,
@@ -79,11 +84,17 @@ def _calculate_vc_wp(statement: Statement, postcondition: Formula) -> Formula:
         case Sequence(statements):
             result = postcondition
             for command in reversed(statements):
-                result = _calculate_vc_wp(command, result)
+                result = _calculate_vc_wp(
+                    command, result, return_postcondition
+                )
             return result
         case If(condition, then_branch, else_branch):
-            then_wp = _calculate_vc_wp(then_branch, postcondition)
-            else_wp = _calculate_vc_wp(else_branch, postcondition)
+            then_wp = _calculate_vc_wp(
+                then_branch, postcondition, return_postcondition
+            )
+            else_wp = _calculate_vc_wp(
+                else_branch, postcondition, return_postcondition
+            )
             return make_and(
                 make_implies(condition, then_wp),
                 make_implies(make_not(condition), else_wp),
@@ -91,6 +102,8 @@ def _calculate_vc_wp(statement: Statement, postcondition: Formula) -> Formula:
         case While(condition, invariant, _body):
             exit_context = make_and(invariant, make_not(condition))
             return make_implies(exit_context, postcondition)
+        case Return() if return_postcondition is not None:
+            return calculate_wp(statement, return_postcondition)
         case _:
             return calculate_wp(statement, postcondition)
 
@@ -99,6 +112,7 @@ def _calculate_wp_for_if_loops(
     statement: Statement,
     postcondition: Formula,
     inside_if_branch: bool = False,
+    return_postcondition: Formula | None = None,
 ) -> Formula:
     """Вычислить WP, исправляя только циклы, расположенные внутри ветвей If.
 
@@ -114,6 +128,7 @@ def _calculate_wp_for_if_loops(
                     command,
                     result,
                     inside_if_branch,
+                    return_postcondition,
                 )
             return result
 
@@ -122,11 +137,13 @@ def _calculate_wp_for_if_loops(
                 then_branch,
                 postcondition,
                 True,
+                return_postcondition,
             )
             else_wp = _calculate_wp_for_if_loops(
                 else_branch,
                 postcondition,
                 True,
+                return_postcondition,
             )
             return make_and(
                 make_implies(condition, then_wp),
@@ -136,6 +153,9 @@ def _calculate_wp_for_if_loops(
         case While(condition, invariant, _body) if inside_if_branch:
             exit_context = make_and(invariant, make_not(condition))
             return make_implies(exit_context, postcondition)
+
+        case Return() if return_postcondition is not None:
+            return calculate_wp(statement, return_postcondition)
 
         case _:
             return calculate_wp(statement, postcondition)
@@ -215,6 +235,7 @@ class VCGenerator:
         main_wp = _calculate_wp_for_if_loops(
             self.program.body,
             self.program.ensures,
+            return_postcondition=self.program.ensures,
         )
 
         main_formula = make_implies(
@@ -338,7 +359,11 @@ class VCGenerator:
 
         for index, command in enumerate(statements):
             suffix = Sequence(statements[index + 1:])
-            command_postcondition = calculate_wp(suffix, postcondition)
+            command_postcondition = _calculate_wp_for_if_loops(
+                suffix,
+                postcondition,
+                return_postcondition=self.program.ensures,
+            )
 
             self._visit(
                 statement=command,
@@ -422,9 +447,17 @@ class VCGenerator:
         # Обязанности вложенного цикла будут сгенерированы отдельным обходом.
 
         if _contains_while(loop.body):
-            body_wp = _calculate_vc_wp(loop.body, invariant)
+            body_wp = _calculate_vc_wp(
+                loop.body,
+                invariant,
+                return_postcondition=self.program.ensures,
+            )
         else:
-            body_wp = calculate_wp(loop.body, invariant)
+            body_wp = _calculate_wp_for_if_loops(
+                loop.body,
+                invariant,
+                return_postcondition=self.program.ensures,
+            )
 
         preservation_context = make_and(
             invariant,
