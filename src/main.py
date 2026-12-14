@@ -1,21 +1,23 @@
 import os
 import sys
 import argparse
+from dataclasses import replace
 from pathlib import Path
-from gui.renderer import run_gui
+from gui.app import run_gui
 from verifier.nodes import (
     Program,
     VCKind,
     VCStatus,
-    VCResult,
-    VerificationCondition
+    VerificationCondition,
+    VCResult
 )
 from verifier.parser import (
     ParseError,
     parse_program,
 )
 from verifier.vc_generator import VCGenerator
-from verifier.propositional_solver import check_propositional_vc
+from verifier.propositional_solver import check_propositional_vcs
+from verifier.z3_adapter import check_vcs
 
 
 VC_INVALID_MESSAGES = {
@@ -23,6 +25,13 @@ VC_INVALID_MESSAGES = {
     VCKind.LOOP_INITIALIZATION: "Инвариант может не выполняться перед первой итерацией цикла.",
     VCKind.LOOP_PRESERVATION: "Инвариант может нарушиться после одной итерации цикла.",
     VCKind.LOOP_EXIT: "При выходе из цикла требуемое условие может не выполняться.",
+}
+
+VC_UNKNOWN_MESSAGES = {
+    VCKind.MAIN: "Не удалось проверить основное условие корректности программы.",
+    VCKind.LOOP_INITIALIZATION: "Не удалось проверить инвариант перед первой итерацией цикла.",
+    VCKind.LOOP_PRESERVATION: "Не удалось проверить сохранение инварианта после итерации цикла.",
+    VCKind.LOOP_EXIT: "Не удалось проверить требуемое условие при выходе из цикла.",
 }
 
 
@@ -48,6 +57,7 @@ def to_green(s: str) -> str:
 
 
 def main() -> int:
+    # Парсинг аргументов командной строки
     parser = argparse.ArgumentParser(
         prog='app',
         description='Верификатор программ'
@@ -59,12 +69,12 @@ def main() -> int:
 
     args = parser.parse_args()
 
-    if len(sys.argv) == 1:
+    if len(sys.argv) == 1: # Если аргументов нет - выводим справку
         parser.print_help()
         return 0
 
     if args.input_file:
-        COLOR = supports_ansi()
+        COLOR = supports_ansi() # Проверка на поддержку цветного вывода в терминал
         path = Path(args.input_file)
 
         try:
@@ -98,15 +108,36 @@ def main() -> int:
         vc_gen = VCGenerator(program)
         vc_list: list[VerificationCondition] = vc_gen.generate()
 
-        vc_dpll: list[VCResult | None] = []
-        for vc in vc_list:
-            vc_dpll.append(check_propositional_vc(vc, program))
+        vc_dpll = check_propositional_vcs(vc_list, program)
+        vc_z3 = check_vcs(vc_list, program)
+        vc_results: list[VCResult] = []
 
-        verification_status: VCStatus = VCStatus.UNKNOWN
-        
-        if any(vc is not None and vc.status is VCStatus.INVALID for vc in vc_dpll):
+        verification_status: VCStatus = VCStatus.UNKNOWN # Итоговый статус верификатора
+
+        for vc_d, vc_z in zip(vc_dpll, vc_z3, strict=True):
+            if vc_z.status is VCStatus.UNKNOWN:
+                reason = vc_z.reason
+                if reason == "timeout":
+                    reason = "Z3 превысил лимит времени."
+                vc_unk = replace(vc_z, counterexample=None, reason=reason)
+                vc_results.append(vc_unk)
+            elif vc_d is not None and vc_d.status is not vc_z.status:
+                vc_unk = replace(
+                    vc_z,
+                    status=VCStatus.UNKNOWN,
+                    counterexample=None,
+                    reason=(
+                        "Решатели дали разные результаты "
+                        f"(DPLL: {vc_d.status.value}, Z3: {vc_z.status.value})."
+                    ),
+                )
+                vc_results.append(vc_unk)
+            else:
+                vc_results.append(vc_z)
+
+        if any(vc.status is VCStatus.INVALID for vc in vc_results):
             verification_status = VCStatus.INVALID
-        elif all(vc is not None and vc.status is VCStatus.VALID for vc in vc_dpll):
+        elif all(vc.status is VCStatus.VALID for vc in vc_results):
             verification_status = VCStatus.VALID
 
         if verification_status == VCStatus.VALID:
@@ -118,7 +149,7 @@ def main() -> int:
             heading = to_red(heading) if COLOR else heading
             print(heading)
 
-            vc_invalid = [vc for vc in vc_dpll if vc is not None and vc.status is VCStatus.INVALID]
+            vc_invalid = [vc for vc in vc_results if vc.status is VCStatus.INVALID]
             for vc in vc_invalid:
                 print(VC_INVALID_MESSAGES.get(vc.kind, vc.name))
                 location = vc.location
@@ -127,19 +158,31 @@ def main() -> int:
                     print(f"    {location.line}| {source_line}")
 
                 if vc.counterexample is not None:
-                    print("    Контрпример:\n")
+                    print("    Контрпример:")
                     for var, val in vc.counterexample.items():
-                        print(f"    {var} = {val}\n")
+                        print(f"        {var} = {val}")
+                print()
         else:
             heading = "Корректность программы не может быть установлена."
             heading = to_red(heading) if COLOR else heading
             print(heading)
 
+        vc_unknown = [vc for vc in vc_results if vc.status is VCStatus.UNKNOWN]
+        for vc in vc_unknown:
+            print(VC_UNKNOWN_MESSAGES.get(vc.kind, vc.name))
+            location = vc.location
+            if location is not None:
+                source_line = location.source_line.rstrip("\r\n").strip()
+                print(f"    {location.line}| {source_line}")
+
+            if vc.reason is not None:
+                print(f"    Причина: {vc.reason}")
+            print()
+
     if args.gui:
         run_gui()
 
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

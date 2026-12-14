@@ -1,141 +1,175 @@
-"""Адаптер Z3 для проверки условий корректности (роль 5)."""
+"""Проверка условий корректности с помощью Z3."""
+
+import operator
 
 import z3
 from z3.z3util import get_vars
 
-if __package__:
-    from . import nodes
-else:
-    import nodes
+from .nodes import (
+    ArithmeticOp,
+    BinaryExpr,
+    BoolConst,
+    Compare,
+    CompareOp,
+    Expr,
+    Formula,
+    IntConst,
+    LogicExpr,
+    LogicOp,
+    Not,
+    Program,
+    Type,
+    VCResult,
+    VCStatus,
+    Variable,
+    VerificationCondition,
+)
 
 
 TIMEOUT_MS = 5000
 
+_VARIABLE_CONSTRUCTORS = {
+    Type.INT: z3.Int,
+    Type.REAL: z3.Real,
+    Type.BOOL: z3.Bool,
+}
+_ARITHMETIC_OPERATORS = {
+    ArithmeticOp.ADD: operator.add,
+    ArithmeticOp.SUB: operator.sub,
+    ArithmeticOp.MUL: operator.mul,
+}
+_COMPARISON_OPERATORS = {
+    CompareOp.EQ: operator.eq,
+    CompareOp.NE: operator.ne,
+    CompareOp.LT: operator.lt,
+    CompareOp.LE: operator.le,
+    CompareOp.GT: operator.gt,
+    CompareOp.GE: operator.ge,
+}
+_LOGICAL_OPERATORS = {
+    LogicOp.AND: z3.And,
+    LogicOp.OR: z3.Or,
+    LogicOp.IMPLIES: z3.Implies,
+}
 
-def _variable_types(program: nodes.Program) -> dict[str, nodes.Type]:
-    types = {parameter.name: parameter.type for parameter in program.parameters}
-    types.update(program.variables)
+
+class _TranslationError(ValueError):
+    """Формулу нельзя перевести в корректное выражение Z3."""
+
+
+def _make_variables(program: Program) -> dict[str, z3.ExprRef]:
+    types = program.variables | {parameter.name: parameter.type for parameter in program.parameters}
     types["result"] = program.return_type
-    return types
+    return {name: _VARIABLE_CONSTRUCTORS[typ](name) for name, typ in types.items()}
 
 
-def _make_variables(program: nodes.Program) -> dict[str, z3.ExprRef]:
-    constructors = {
-        nodes.Type.INT: z3.Int,
-        nodes.Type.REAL: z3.Real,
-        nodes.Type.BOOL: z3.Bool,
-    }
-    return {name: constructors[typ](name)
-            for name, typ in _variable_types(program).items()}
+def _to_z3(
+    node: Expr | Formula,
+    variables: dict[str, z3.ExprRef],
+) -> z3.ExprRef:
+    match node:
+        case IntConst(value):
+            return z3.IntVal(value)
+
+        case BoolConst(value):
+            return z3.BoolVal(value)
+
+        case Variable(name):
+            if name not in variables:
+                raise _TranslationError(f"Неизвестная переменная: {name}")
+            return variables[name]
+
+        case BinaryExpr(op, left, right):
+            lhs, rhs = _to_z3(left, variables), _to_z3(right, variables)
+            if not (z3.is_arith(lhs) and z3.is_arith(rhs)):
+                raise _TranslationError(f"Операция {op.value} ожидает числовые операнды")
+            return _ARITHMETIC_OPERATORS[op](lhs, rhs)
+
+        case Compare(op, left, right):
+            lhs, rhs = _to_z3(left, variables), _to_z3(right, variables)
+            if z3.is_arith(lhs) and z3.is_arith(rhs):
+                return _COMPARISON_OPERATORS[op](lhs, rhs)
+            if op in (CompareOp.EQ, CompareOp.NE) and z3.is_bool(lhs) and z3.is_bool(rhs):
+                return _COMPARISON_OPERATORS[op](lhs, rhs)
+            raise _TranslationError(f"Несовместимые типы операндов для сравнения {op.value}")
+
+        case LogicExpr(op, left, right):
+            return _LOGICAL_OPERATORS[op](
+                _to_bool(left, variables), _to_bool(right, variables),
+            )
+
+        case Not(operand):
+            return z3.Not(_to_bool(operand, variables))
+
+    raise _TranslationError(f"Неподдерживаемый узел: {type(node).__name__}")
 
 
-def _to_z3(node: nodes.Expr | nodes.Formula,
-           variables: dict[str, z3.ExprRef]) -> z3.ExprRef:
-    """Рекурсивно преобразует узел AST проекта в выражение Z3."""
-    if isinstance(node, nodes.IntConst):
-        return z3.IntVal(node.value)
-
-    if isinstance(node, nodes.BoolConst):
-        return z3.BoolVal(node.value)
-
-    if isinstance(node, nodes.Variable):
-        if node.name not in variables:
-            raise ValueError(f"Неизвестная переменная: {node.name}")
-        return variables[node.name]
-
-    if isinstance(node, nodes.BinaryExpr):
-        left = _to_z3(node.left, variables)
-        right = _to_z3(node.right, variables)
-        if node.op == nodes.ArithmeticOp.ADD:
-            return left + right
-        if node.op == nodes.ArithmeticOp.SUB:
-            return left - right
-        if node.op == nodes.ArithmeticOp.MUL:
-            return left * right
-
-    if isinstance(node, nodes.Compare):
-        left = _to_z3(node.left, variables)
-        right = _to_z3(node.right, variables)
-        if node.op == nodes.CompareOp.EQ:
-            return left == right
-        if node.op == nodes.CompareOp.NE:
-            return left != right
-        if node.op == nodes.CompareOp.LT:
-            return left < right
-        if node.op == nodes.CompareOp.LE:
-            return left <= right
-        if node.op == nodes.CompareOp.GT:
-            return left > right
-        if node.op == nodes.CompareOp.GE:
-            return left >= right
-
-    if isinstance(node, nodes.LogicExpr):
-        left = _to_z3(node.left, variables)
-        right = _to_z3(node.right, variables)
-        if node.op == nodes.LogicOp.AND:
-            return z3.And(left, right)
-        if node.op == nodes.LogicOp.OR:
-            return z3.Or(left, right)
-        if node.op == nodes.LogicOp.IMPLIES:
-            return z3.Implies(left, right)
-
-    if isinstance(node, nodes.Not):
-        return z3.Not(_to_z3(node.operand, variables))
-
-    raise ValueError(f"Неподдерживаемый узел или операция: {node!r}")
+def _to_bool(
+    node: Expr | Formula,
+    variables: dict[str, z3.ExprRef],
+) -> z3.BoolRef:
+    expression = _to_z3(node, variables)
+    if not isinstance(expression, z3.BoolRef):
+        raise _TranslationError("Ожидается булева формула")
+    return expression
 
 
 def _make_solver(formula: z3.BoolRef) -> z3.Solver:
-    # Общий Solver поддерживает сочетания Bool, Int, Real и нелинейные операции.
     solver = z3.Solver()
     solver.set(timeout=TIMEOUT_MS)
     solver.add(z3.Not(formula))
     return solver
 
 
-def vc_to_smtlib(vc: nodes.VerificationCondition, program: nodes.Program) -> str:
-    """Возвращает запрос SMT-LIB для проверки отрицания VC (для отладки)."""
-    formula = _to_z3(vc.formula, _make_variables(program))
-    if not z3.is_bool(formula):
-        raise ValueError(f"Условие {vc.name} должно быть булевой формулой")
+def vc_to_smtlib(vc: VerificationCondition, program: Program) -> str:
+    """Возвращает запрос SMT-LIB для проверки отрицания VC."""
+    formula = _to_bool(vc.formula, _make_variables(program))
     return _make_solver(formula).to_smt2()
 
 
+def _check_vc(
+    vc: VerificationCondition,
+    variables: dict[str, z3.ExprRef],
+) -> VCResult:
+    try:
+        formula = _to_bool(vc.formula, variables)
+    except _TranslationError as exc:
+        return VCResult(
+            vc.name, vc.kind, VCStatus.UNKNOWN, reason=str(exc), location=vc.location,
+        )
+
+    solver = _make_solver(formula)
+    status = solver.check()
+
+    if status == z3.unsat:
+        return VCResult(vc.name, vc.kind, VCStatus.VALID, location=vc.location)
+
+    if status == z3.sat:
+        model = solver.model()
+        counterexample = {
+            str(variable.decl().name()): str(model.eval(variable, model_completion=True))
+            for variable in get_vars(formula)
+        }
+        return VCResult(
+            vc.name, vc.kind, VCStatus.INVALID,
+            counterexample=counterexample, location=vc.location,
+        )
+
+    return VCResult(
+        vc.name, vc.kind, VCStatus.UNKNOWN,
+        reason=solver.reason_unknown(), location=vc.location,
+    )
+
+
+def check_z3_vc(vc: VerificationCondition, program: Program) -> VCResult:
+    """Проверяет одно условие корректности."""
+    return _check_vc(vc, _make_variables(program))
+
+
 def check_vcs(
-    vcs: list[nodes.VerificationCondition],
-    program: nodes.Program,
-) -> list[nodes.VCResult]:
+    vcs: list[VerificationCondition],
+    program: Program,
+) -> list[VCResult]:
+    """Проверяет каждое условие независимо и возвращает результаты в том же порядке."""
     variables = _make_variables(program)
-    results = []
-
-    for vc in vcs:
-        formula = _to_z3(vc.formula, variables)
-        if not z3.is_bool(formula):
-            raise ValueError(f"Условие {vc.name} должно быть булевой формулой")
-
-        # У каждого VC свой решатель: формулы не влияют друг на друга.
-        solver = _make_solver(formula)
-        status = solver.check()
-
-        if status == z3.unsat:
-            result = nodes.VCResult(vc.name, vc.kind, nodes.VCStatus.VALID)
-        elif status == z3.sat:
-            model = solver.model()
-            # Только переменные данного VC, а не все переменные программы.
-            counterexample = {
-                str(var.decl().name()): str(model.eval(var, model_completion=True))
-                for var in get_vars(formula)
-            }
-            result = nodes.VCResult(
-                vc.name, vc.kind, nodes.VCStatus.INVALID,
-                counterexample=counterexample,
-            )
-        else:
-            result = nodes.VCResult(
-                vc.name, vc.kind, nodes.VCStatus.UNKNOWN,
-                reason=solver.reason_unknown(),
-            )
-
-        results.append(result)
-
-    return results
+    return [_check_vc(vc, variables) for vc in vcs]

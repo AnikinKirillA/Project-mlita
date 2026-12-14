@@ -18,7 +18,7 @@ def test_gui_option_dispatches_to_renderer(monkeypatch):
 
 
 def test_main_window_can_be_created_headlessly(monkeypatch):
-    from gui.renderer import MainWindow
+    from gui.app import MainWindow
 
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     app = widgets.QApplication.instance() or widgets.QApplication([])
