@@ -4,10 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "project-mlita"
-version = "0.1.0"
+version = "0.1.1"
 requires-python = ">=3.12"
 dependencies = [
-    "PySide6-Essentials>=6.0.0"
+    "PySide6-Essentials>=6.0.0",
+    "z3-solver>=4.13.0",
 ]
 
 [project.optional-dependencies]

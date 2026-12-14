@@ -118,3 +118,10 @@ def check_propositional_vc(
     return VCResult(
         vc.name, vc.kind, VCStatus.INVALID, counterexample, location=vc.location,
     )
+
+
+def check_propositional_vcs(
+    vcs: list[VerificationCondition], program: Program,
+) -> list[VCResult | None]:
+    """Проверяет VC по отдельности и сохраняет порядок результатов, включая None."""
+    return [check_propositional_vc(vc, program) for vc in vcs]
