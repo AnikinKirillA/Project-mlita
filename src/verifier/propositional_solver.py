@@ -109,10 +109,12 @@ def check_propositional_vc(
     values = _dpll(clauses) # если отрицание невыполнимо, опровергнуть исходное условие нельзя
 
     if values is None:
-        return VCResult(vc.name, vc.kind, VCStatus.VALID)
+        return VCResult(vc.name, vc.kind, VCStatus.VALID, location=vc.location)
 
     # В контрпримере оставляем только исходные переменные
     # Если DPLL не понадобилось значение переменной, можно подставить false
     counterexample = {name: str(values.get(number, False))
                       for name, number in variables.items()}
-    return VCResult(vc.name, vc.kind, VCStatus.INVALID, counterexample)
+    return VCResult(
+        vc.name, vc.kind, VCStatus.INVALID, counterexample, location=vc.location,
+    )

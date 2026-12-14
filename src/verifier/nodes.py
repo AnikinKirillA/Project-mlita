@@ -1,5 +1,5 @@
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -113,6 +113,14 @@ class Not(Formula):
 # ==========================================
 
 @dataclass
+class SourceLocation:
+    filename: str
+    line: int
+    column: int
+    source_line: str = ""
+
+
+@dataclass
 class Assign(Statement):
     target: str
     value: Expr
@@ -135,22 +143,12 @@ class While(Statement):
     condition: Formula
     invariant: Formula
     body: Sequence
+    location: SourceLocation | None = field(default=None, compare=False, kw_only=True)
 
 
 @dataclass
 class Return(Statement):
     value: Expr
-
-
-# ==========================================
-# SOURCE LOCATION (пригодится потом чтобы для каждого узла дерева добавить информацию где он находится в коде программы для вывода ошибок и т.д.)
-# ==========================================
-
-@dataclass
-class SourceLocation:
-    filename: str
-    line: int
-    column: int
 
 
 # ==========================================
@@ -166,6 +164,7 @@ class Program:
     ensures: Formula
     body: Statement
     return_type: Type
+    location: SourceLocation | None = field(default=None, compare=False, kw_only=True)
 
 
 
@@ -190,6 +189,7 @@ class VerificationCondition:
     name: str
     kind: VCKind
     formula: Formula
+    location: SourceLocation | None = field(default=None, compare=False, kw_only=True)
 
 
 class VCStatus(Enum):
@@ -205,3 +205,4 @@ class VCResult:
     status: VCStatus
     counterexample: dict[str, str] | None = None
     reason: str | None = None
+    location: SourceLocation | None = field(default=None, compare=False, kw_only=True)
