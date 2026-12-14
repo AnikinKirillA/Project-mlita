@@ -79,7 +79,7 @@ def main() -> int:
         print(f"Проверяемая программа: {path}\n")
         source_lines = source.splitlines()
         for i, line in enumerate(source_lines):
-            print(f"{i:>2}| {line}")
+            print(f"{i+1:>2}| {line}")
         print()
 
         try:
