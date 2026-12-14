@@ -18,21 +18,7 @@ from verifier.parser import (
 from verifier.vc_generator import VCGenerator
 from verifier.propositional_solver import check_propositional_vcs
 from verifier.z3_adapter import check_vcs
-
-
-VC_INVALID_MESSAGES = {
-    VCKind.MAIN: "Не выполнено основное условие корректности программы.",
-    VCKind.LOOP_INITIALIZATION: "Инвариант может не выполняться перед первой итерацией цикла.",
-    VCKind.LOOP_PRESERVATION: "Инвариант может нарушиться после одной итерации цикла.",
-    VCKind.LOOP_EXIT: "При выходе из цикла требуемое условие может не выполняться.",
-}
-
-VC_UNKNOWN_MESSAGES = {
-    VCKind.MAIN: "Не удалось проверить основное условие корректности программы.",
-    VCKind.LOOP_INITIALIZATION: "Не удалось проверить инвариант перед первой итерацией цикла.",
-    VCKind.LOOP_PRESERVATION: "Не удалось проверить сохранение инварианта после итерации цикла.",
-    VCKind.LOOP_EXIT: "Не удалось проверить требуемое условие при выходе из цикла.",
-}
+from verifier.reporting import VC_INVALID_MESSAGES, VC_UNKNOWN_MESSAGES
 
 
 def supports_ansi() -> bool:
@@ -157,10 +143,12 @@ def main() -> int:
                     source_line = location.source_line.rstrip("\r\n").strip()
                     print(f"    {location.line}| {source_line}")
 
-                if vc.counterexample is not None:
+                if vc.counterexample:
                     print("    Контрпример:")
                     for var, val in vc.counterexample.items():
                         print(f"        {var} = {val}")
+                elif vc.counterexample == {}:
+                    print("    Контрпример не требует значений переменных.")
                 print()
         else:
             heading = "Корректность программы не может быть установлена."
@@ -179,8 +167,10 @@ def main() -> int:
                 print(f"    Причина: {vc.reason}")
             print()
 
+        return 0
+    
     if args.gui:
-        run_gui()
+        return run_gui()
 
     return 0
 
