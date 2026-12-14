@@ -17,6 +17,15 @@ from verifier.parser import (
 from verifier.vc_generator import VCGenerator
 from verifier.propositional_solver import check_propositional_vc
 
+
+VC_INVALID_MESSAGES = {
+    VCKind.MAIN: "Не выполнено основное условие корректности программы.",
+    VCKind.LOOP_INITIALIZATION: "Инвариант может не выполняться перед первой итерацией цикла.",
+    VCKind.LOOP_PRESERVATION: "Инвариант может нарушиться после одной итерации цикла.",
+    VCKind.LOOP_EXIT: "При выходе из цикла требуемое условие может не выполняться.",
+}
+
+
 def supports_ansi() -> bool:
     if os.environ.get("NO_COLOR"):
         return False
@@ -59,13 +68,22 @@ def main() -> int:
         path = Path(args.input_file)
 
         try:
-            program: Program = parse_program(path.read_text(encoding="utf-8"), filename=str(path))
+            source = path.read_text(encoding="utf-8")
         except FileNotFoundError:
             print(f"Файл '{path}' не найден.", file=sys.stderr)
             return 1
         except OSError as exc:
             print(f"Путь '{path}' не может быть прочитан - {exc}", file=sys.stderr)
             return 1
+
+        print(f"Проверяемая программа: {path}\n")
+        source_lines = source.splitlines()
+        for i, line in enumerate(source_lines):
+            print(f"{i:>2}| {line}")
+        print()
+
+        try:
+            program: Program = parse_program(source, filename=str(path))
         except ParseError as exc:
             heading = "ОШИБКА ПАРСЕРА!"
             heading = to_red(heading) if COLOR else heading
@@ -102,13 +120,20 @@ def main() -> int:
 
             vc_invalid = [vc for vc in vc_dpll if vc is not None and vc.status is VCStatus.INVALID]
             for vc in vc_invalid:
-                print(f"{vc.name}")
+                print(VC_INVALID_MESSAGES.get(vc.kind, vc.name))
+                location = vc.location
+                if location is not None:
+                    source_line = location.source_line.rstrip("\r\n").strip()
+                    print(f"    {location.line}| {source_line}")
+
                 if vc.counterexample is not None:
                     print("    Контрпример:\n")
                     for var, val in vc.counterexample.items():
                         print(f"    {var} = {val}\n")
         else:
-            print("Корректность программы не может быть установлена.")
+            heading = "Корректность программы не может быть установлена."
+            heading = to_red(heading) if COLOR else heading
+            print(heading)
 
     if args.gui:
         run_gui()

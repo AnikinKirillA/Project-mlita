@@ -248,6 +248,7 @@ class VCGenerator:
                 name="main",
                 kind=VCKind.MAIN,
                 formula=main_formula,
+                location=self.program.location,
             )
         )
 
@@ -434,6 +435,7 @@ class VCGenerator:
                 name=f"loop_{loop_number}_initialization",
                 kind=VCKind.LOOP_INITIALIZATION,
                 formula=initialization_formula,
+                location=loop.location,
             )
         )
 
@@ -474,6 +476,7 @@ class VCGenerator:
                 name=f"loop_{loop_number}_preservation",
                 kind=VCKind.LOOP_PRESERVATION,
                 formula=preservation_formula,
+                location=loop.location,
             )
         )
 
@@ -501,6 +504,7 @@ class VCGenerator:
                 name=f"loop_{loop_number}_exit",
                 kind=VCKind.LOOP_EXIT,
                 formula=exit_formula,
+                location=loop.location,
             )
         )
 

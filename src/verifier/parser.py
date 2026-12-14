@@ -22,6 +22,7 @@ from .nodes import (
     Program,
     Return,
     Sequence,
+    SourceLocation,
     Statement,
     Type,
     Variable,
@@ -64,12 +65,19 @@ class _Parser:
         self.parameter_types: dict[str, Type] = {}
         self.variables: dict[str, Type] = {}
 
-    def error(self, node: ast.AST, message: str) -> ParseError:
+    def source_location(self, node: ast.AST) -> SourceLocation:
         line = getattr(node, "lineno", 1)
         source_line = self.lines[line - 1] if line <= len(self.lines) else ""
         byte_offset = getattr(node, "col_offset", 0)
         column = len(source_line.encode("utf-8")[:byte_offset].decode("utf-8")) + 1
-        return ParseError(message, (self.filename, line, column, source_line))
+        return SourceLocation(self.filename, line, column, source_line)
+
+    def error(self, node: ast.AST, message: str) -> ParseError:
+        location = self.source_location(node)
+        return ParseError(
+            message,
+            (location.filename, location.line, location.column, location.source_line),
+        )
 
     @overload
     def syntax(self, *, mode: Literal["exec"]) -> ast.Module: ...
@@ -105,6 +113,7 @@ class _Parser:
             ensures=contracts["ensures"],
             body=body,
             return_type=return_type,
+            location=self.source_location(function),
         )
 
     def parameters(self, function: ast.FunctionDef) -> list[Parameter]:
@@ -187,6 +196,7 @@ class _Parser:
             condition=self.formula(node.test),
             invariant=self.formula(call.args[0]),
             body=Sequence([self.statement(stmt) for stmt in statements]),
+            location=self.source_location(node),
         )
 
     def block(self, statements: list[ast.stmt]) -> Statement:
