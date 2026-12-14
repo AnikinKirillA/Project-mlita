@@ -1,0 +1,4 @@
+@requires("power >= 0")
+@ensures("result == coefficient * power")
+def derivative_coefficient_broken(coefficient: int, power: int) -> int:
+    return coefficient * (power - 1)
