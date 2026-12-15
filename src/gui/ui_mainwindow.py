@@ -47,6 +47,16 @@ class Ui_MainWindow(object):
         icon2 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ProcessStop))
         self.action_quit.setIcon(icon2)
         self.action_quit.setMenuRole(QAction.MenuRole.NoRole)
+        self.action_zoomin = QAction(MainWindow)
+        self.action_zoomin.setObjectName(u"action_zoomin")
+        icon3 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ZoomIn))
+        self.action_zoomin.setIcon(icon3)
+        self.action_zoomin.setMenuRole(QAction.MenuRole.NoRole)
+        self.action_zoomout = QAction(MainWindow)
+        self.action_zoomout.setObjectName(u"action_zoomout")
+        icon4 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ZoomOut))
+        self.action_zoomout.setIcon(icon4)
+        self.action_zoomout.setMenuRole(QAction.MenuRole.NoRole)
         self.centralwidget = QWidget(MainWindow)
         self.centralwidget.setObjectName(u"centralwidget")
         self.verticalLayout = QVBoxLayout(self.centralwidget)
@@ -212,6 +222,8 @@ class Ui_MainWindow(object):
         self.file_menu.addAction(self.action_save_as)
         self.file_menu.addAction(self.action_quit)
         self.verify_menu.addAction(self.action_verify)
+        self.verify_menu.addAction(self.action_zoomin)
+        self.verify_menu.addAction(self.action_zoomout)
 
         self.retranslateUi(MainWindow)
 
@@ -236,6 +248,14 @@ class Ui_MainWindow(object):
 #if QT_CONFIG(shortcut)
         self.action_quit.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+Q", None))
 #endif // QT_CONFIG(shortcut)
+        self.action_zoomin.setText(QCoreApplication.translate("MainWindow", u"\u0423\u0432\u0435\u043b\u0438\u0447\u0438\u0442\u044c", None))
+#if QT_CONFIG(shortcut)
+        self.action_zoomin.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+=", None))
+#endif // QT_CONFIG(shortcut)
+        self.action_zoomout.setText(QCoreApplication.translate("MainWindow", u"\u041e\u0442\u0434\u0430\u043b\u0438\u0442\u044c", None))
+#if QT_CONFIG(shortcut)
+        self.action_zoomout.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+-", None))
+#endif // QT_CONFIG(shortcut)
         self.open_btn.setText(QCoreApplication.translate("MainWindow", u"\u041e\u0442\u043a\u0440\u044b\u0442\u044c", None))
         self.save_btn.setText(QCoreApplication.translate("MainWindow", u"\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u043a\u0430\u043a", None))
         self.verify_btn.setText(QCoreApplication.translate("MainWindow", u"\u0412\u0435\u0440\u0438\u0444\u0438\u0446\u0438\u0440\u043e\u0432\u0430\u0442\u044c", None))
@@ -250,6 +270,6 @@ class Ui_MainWindow(object):
 "</style></head><body style=\" font-family:'Adwaita Sans'; font-size:11pt; font-weight:400; font-style:normal;\">\n"
 "<p style=\"-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\"><br /></p></body></html>", None))
         self.file_menu.setTitle(QCoreApplication.translate("MainWindow", u"\u0424\u0430\u0439\u043b", None))
-        self.verify_menu.setTitle(QCoreApplication.translate("MainWindow", u"\u0412\u0435\u0440\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f", None))
+        self.verify_menu.setTitle(QCoreApplication.translate("MainWindow", u"\u0412\u0435\u0440\u0438\u0444\u0438\u043a\u0430\u0442\u043e\u0440", None))
     # retranslateUi
 

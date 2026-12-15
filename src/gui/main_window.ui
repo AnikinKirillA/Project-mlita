@@ -249,9 +249,11 @@ li.checked::marker { content: &quot;\2612&quot;; }
    </widget>
    <widget class="QMenu" name="verify_menu">
     <property name="title">
-     <string>Верификация</string>
+     <string>Верификатор</string>
     </property>
     <addaction name="action_verify"/>
+    <addaction name="action_zoomin"/>
+    <addaction name="action_zoomout"/>
    </widget>
    <addaction name="file_menu"/>
    <addaction name="verify_menu"/>
@@ -305,6 +307,34 @@ li.checked::marker { content: &quot;\2612&quot;; }
    </property>
    <property name="shortcut">
     <string>Ctrl+Q</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="action_zoomin">
+   <property name="icon">
+    <iconset theme="QIcon::ThemeIcon::ZoomIn"/>
+   </property>
+   <property name="text">
+    <string>Увеличить</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+=</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="action_zoomout">
+   <property name="icon">
+    <iconset theme="QIcon::ThemeIcon::ZoomOut"/>
+   </property>
+   <property name="text">
+    <string>Отдалить</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+-</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

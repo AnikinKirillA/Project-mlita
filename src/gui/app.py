@@ -34,6 +34,9 @@ from verifier.reporting import (
 
 
 class MainWindow(QMainWindow):
+    MIN_FONT_SIZE = 11
+    MAX_FONT_SIZE = 16
+
     def __init__(self):
         super().__init__()
 
@@ -48,6 +51,9 @@ class MainWindow(QMainWindow):
 
         self.ui.action_verify.triggered.connect(self.verify)
         self.ui.verify_btn.clicked.connect(self.ui.action_verify.trigger)
+
+        self.ui.action_zoomin.triggered.connect(self.zoom_in)
+        self.ui.action_zoomout.triggered.connect(self.zoom_out)
         
         self.ui.action_quit.triggered.connect(self.quit)
 
@@ -205,6 +211,29 @@ class MainWindow(QMainWindow):
 
         self.ui.result_window.setHtml("".join(html_parts))
         self.ui.code_editor.set_diagnostics(invalid_lines, unknown_lines - invalid_lines)
+
+    def change_font_size(self, delta: int) -> None:
+        font = self.ui.code_editor.font()
+
+        size = font.pointSize() + delta
+        size = max(self.MIN_FONT_SIZE, min(size, self.MAX_FONT_SIZE))
+
+        font.setPointSize(size)
+        self.ui.code_editor.setFont(font)
+
+        font = self.ui.result_window.font()
+        font.setPointSize(size)
+        self.ui.result_window.setFont(font)
+
+        self.ui.action_zoomin.setEnabled(size < self.MAX_FONT_SIZE)
+        self.ui.action_zoomout.setEnabled(size > self.MIN_FONT_SIZE)
+
+    def zoom_in(self) -> None:
+        self.change_font_size(1)
+
+    def zoom_out(self) -> None:
+        self.change_font_size(-1)
+
 
     def quit(self):
         self.close()
