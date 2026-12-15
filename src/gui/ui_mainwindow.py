@@ -55,12 +55,81 @@ class Ui_MainWindow(object):
         self.btn_layout.setObjectName(u"btn_layout")
         self.open_btn = QToolButton(self.centralwidget)
         self.open_btn.setObjectName(u"open_btn")
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.open_btn.sizePolicy().hasHeightForWidth())
+        self.open_btn.setSizePolicy(sizePolicy)
+        self.open_btn.setMinimumSize(QSize(0, 32))
+        self.open_btn.setStyleSheet(u"QToolButton {\n"
+"    background-color: palette(button);\n"
+"    color: palette(button-text);\n"
+"\n"
+"    border: 1px solid #909090;\n"
+"    border-radius: 4px;\n"
+"\n"
+"    padding: 6px 12px;\n"
+"}\n"
+"\n"
+"QToolButton:hover {\n"
+"    background-color: rgba(128, 128, 128, 40);\n"
+"    border-color: #808080;\n"
+"}\n"
+"\n"
+"QToolButton:pressed {\n"
+"    background-color: rgba(128, 128, 128, 90);\n"
+"\n"
+"    padding-top: 7px;\n"
+"    padding-bottom: 5px;\n"
+"}\n"
+"\n"
+"QToolButton:focus {\n"
+"    border-color: palette(highlight);\n"
+"}\n"
+"\n"
+"QToolButton:disabled {\n"
+"    color: palette(mid);\n"
+"    border-color: palette(mid);\n"
+"}")
         self.open_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
 
         self.btn_layout.addWidget(self.open_btn)
 
         self.save_btn = QToolButton(self.centralwidget)
         self.save_btn.setObjectName(u"save_btn")
+        sizePolicy.setHeightForWidth(self.save_btn.sizePolicy().hasHeightForWidth())
+        self.save_btn.setSizePolicy(sizePolicy)
+        self.save_btn.setMinimumSize(QSize(0, 32))
+        self.save_btn.setStyleSheet(u"QToolButton {\n"
+"    background-color: palette(button);\n"
+"    color: palette(button-text);\n"
+"\n"
+"    border: 1px solid #909090;\n"
+"    border-radius: 4px;\n"
+"\n"
+"    padding: 6px 12px;\n"
+"}\n"
+"\n"
+"QToolButton:hover {\n"
+"    background-color: rgba(128, 128, 128, 40);\n"
+"    border-color: #808080;\n"
+"}\n"
+"\n"
+"QToolButton:pressed {\n"
+"    background-color: rgba(128, 128, 128, 90);\n"
+"\n"
+"    padding-top: 7px;\n"
+"    padding-bottom: 5px;\n"
+"}\n"
+"\n"
+"QToolButton:focus {\n"
+"    border-color: palette(highlight);\n"
+"}\n"
+"\n"
+"QToolButton:disabled {\n"
+"    color: palette(mid);\n"
+"    border-color: palette(mid);\n"
+"}")
         self.save_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
 
         self.btn_layout.addWidget(self.save_btn)
@@ -71,6 +140,39 @@ class Ui_MainWindow(object):
 
         self.verify_btn = QToolButton(self.centralwidget)
         self.verify_btn.setObjectName(u"verify_btn")
+        sizePolicy.setHeightForWidth(self.verify_btn.sizePolicy().hasHeightForWidth())
+        self.verify_btn.setSizePolicy(sizePolicy)
+        self.verify_btn.setMinimumSize(QSize(0, 32))
+        self.verify_btn.setStyleSheet(u"QToolButton {\n"
+"    background-color: #2E7D32;\n"
+"    color: #FFFFFF;\n"
+"\n"
+"    border: 1px solid #256628;\n"
+"    border-radius: 4px;\n"
+"\n"
+"    padding: 6px 20px;\n"
+"}\n"
+"\n"
+"QToolButton:hover {\n"
+"    background-color: #388E3C;\n"
+"}\n"
+"\n"
+"QToolButton:pressed {\n"
+"    background-color: #1B5E20;\n"
+"\n"
+"	padding-top: 7px;\n"
+"    padding-bottom: 5px;\n"
+"}\n"
+"\n"
+"QToolButton:disabled {\n"
+"    background-color: palette(button);\n"
+"    color: palette(mid);\n"
+"    border-color: palette(mid);\n"
+"}\n"
+"\n"
+"QToolButton:focus {\n"
+"    border-color: palette(highlight);\n"
+"}")
         self.verify_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
 
         self.btn_layout.addWidget(self.verify_btn)
@@ -87,6 +189,7 @@ class Ui_MainWindow(object):
         self.code_splitter.addWidget(self.code_editor)
         self.result_window = QTextBrowser(self.code_splitter)
         self.result_window.setObjectName(u"result_window")
+        self.result_window.setMinimumSize(QSize(0, 0))
         self.code_splitter.addWidget(self.result_window)
 
         self.verticalLayout.addWidget(self.code_splitter)
