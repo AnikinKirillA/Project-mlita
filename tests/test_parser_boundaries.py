@@ -57,6 +57,20 @@ def test_positional_only_parameter_and_unicode_source():
     assert program.body == Sequence([Return(Variable("число"))])
 
 
+@pytest.mark.parametrize(
+    "source, message",
+    [
+        (function("return unknown"), "Необъявленная переменная unknown"),
+        (function("x = flag + 1\n    return x", "x: int, flag: bool"), "числовые операнды"),
+        (function("return x").replace("-> int", "-> bool"), "return: ожидается bool, получен int"),
+        (function("x = flag\n    return x", "x: int, flag: bool"), "ожидается int, получен bool"),
+    ],
+)
+def test_rejects_invalid_expression_types(source, message):
+    with pytest.raises(ParseError, match=message):
+        parse_program(source)
+
+
 def test_error_column_counts_characters_instead_of_utf8_bytes():
     source = function("число = 1; return 3 / 2")
     with pytest.raises(ParseError) as error:
