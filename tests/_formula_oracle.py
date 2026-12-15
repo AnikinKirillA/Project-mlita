@@ -1,5 +1,3 @@
-"""Evaluate the supported AST at a concrete state for semantic assertions."""
-
 import operator
 
 from verifier.nodes import BinaryExpr, BoolConst, Compare, IntConst, LogicExpr, LogicOp, Not, Variable
