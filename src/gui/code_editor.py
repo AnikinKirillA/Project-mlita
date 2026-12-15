@@ -7,9 +7,10 @@ from PySide6.QtGui import (
     QKeyEvent,
     QTextCursor,
     QTextFormat,
+    QPalette,
 )
 from PySide6.QtWidgets import QPlainTextEdit, QWidget, QTextEdit
-from PySide6.QtCore import Qt, QSize, QRect
+from PySide6.QtCore import Qt, QSize, QRect, QEvent
 
 class LineNumberArea(QWidget):
     def __init__(self, editor):
@@ -46,6 +47,12 @@ class CodeEditor(QPlainTextEdit):
 
     # --- Функционал отображения номеров строк кода ---
 
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+
+        if event.type() == QEvent.Type.PaletteChange:
+            self.line_number_area.update()
+
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
 
@@ -76,9 +83,15 @@ class CodeEditor(QPlainTextEdit):
     def line_number_area_paint_event(self, event: QPaintEvent) -> None:
         painter = QPainter(self.line_number_area)
 
+        palette = self.palette()
+
         painter.fillRect(
             event.rect(),
-            QColor("#e8e8e8")
+            palette.color(QPalette.ColorRole.AlternateBase)
+        )
+
+        painter.setPen(
+            palette.color(QPalette.ColorRole.PlaceholderText)
         )
 
         block = self.firstVisibleBlock()
@@ -99,7 +112,7 @@ class CodeEditor(QPlainTextEdit):
             if block.isVisible() and bottom >= event.rect().top():
                 number = str(block_number + 1)
 
-                painter.setPen(QColor("#666666"))
+                # painter.setPen(QColor("#666666"))
 
                 painter.drawText(
                     0,

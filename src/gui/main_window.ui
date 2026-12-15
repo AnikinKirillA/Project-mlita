@@ -25,6 +25,50 @@
      <layout class="QHBoxLayout" name="btn_layout">
       <item>
        <widget class="QToolButton" name="open_btn">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">QToolButton {
+    background-color: palette(button);
+    color: palette(button-text);
+
+    border: 1px solid #909090;
+    border-radius: 4px;
+
+    padding: 6px 12px;
+}
+
+QToolButton:hover {
+    background-color: rgba(128, 128, 128, 40);
+    border-color: #808080;
+}
+
+QToolButton:pressed {
+    background-color: rgba(128, 128, 128, 90);
+
+    padding-top: 7px;
+    padding-bottom: 5px;
+}
+
+QToolButton:focus {
+    border-color: palette(highlight);
+}
+
+QToolButton:disabled {
+    color: palette(mid);
+    border-color: palette(mid);
+}</string>
+        </property>
         <property name="text">
          <string>Открыть</string>
         </property>
@@ -35,6 +79,50 @@
       </item>
       <item>
        <widget class="QToolButton" name="save_btn">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">QToolButton {
+    background-color: palette(button);
+    color: palette(button-text);
+
+    border: 1px solid #909090;
+    border-radius: 4px;
+
+    padding: 6px 12px;
+}
+
+QToolButton:hover {
+    background-color: rgba(128, 128, 128, 40);
+    border-color: #808080;
+}
+
+QToolButton:pressed {
+    background-color: rgba(128, 128, 128, 90);
+
+    padding-top: 7px;
+    padding-bottom: 5px;
+}
+
+QToolButton:focus {
+    border-color: palette(highlight);
+}
+
+QToolButton:disabled {
+    color: palette(mid);
+    border-color: palette(mid);
+}</string>
+        </property>
         <property name="text">
          <string>Сохранить как</string>
         </property>
@@ -58,6 +146,50 @@
       </item>
       <item>
        <widget class="QToolButton" name="verify_btn">
+        <property name="sizePolicy">
+         <sizepolicy hsizetype="Minimum" vsizetype="Fixed">
+          <horstretch>0</horstretch>
+          <verstretch>0</verstretch>
+         </sizepolicy>
+        </property>
+        <property name="minimumSize">
+         <size>
+          <width>0</width>
+          <height>32</height>
+         </size>
+        </property>
+        <property name="styleSheet">
+         <string notr="true">QToolButton {
+    background-color: #2E7D32;
+    color: #FFFFFF;
+
+    border: 1px solid #256628;
+    border-radius: 4px;
+
+    padding: 6px 20px;
+}
+
+QToolButton:hover {
+    background-color: #388E3C;
+}
+
+QToolButton:pressed {
+    background-color: #1B5E20;
+
+	padding-top: 7px;
+    padding-bottom: 5px;
+}
+
+QToolButton:disabled {
+    background-color: palette(button);
+    color: palette(mid);
+    border-color: palette(mid);
+}
+
+QToolButton:focus {
+    border-color: palette(highlight);
+}</string>
+        </property>
         <property name="text">
          <string>Верифицировать</string>
         </property>
@@ -85,6 +217,12 @@
        </property>
       </widget>
       <widget class="QTextBrowser" name="result_window">
+       <property name="minimumSize">
+        <size>
+         <width>0</width>
+         <height>0</height>
+        </size>
+       </property>
        <property name="html">
         <string>&lt;!DOCTYPE HTML PUBLIC &quot;-//W3C//DTD HTML 4.0//EN&quot; &quot;http://www.w3.org/TR/REC-html40/strict.dtd&quot;&gt;
 &lt;html&gt;&lt;head&gt;&lt;meta name=&quot;qrichtext&quot; content=&quot;1&quot; /&gt;&lt;meta charset=&quot;utf-8&quot; /&gt;&lt;style type=&quot;text/css&quot;&gt;
@@ -111,9 +249,11 @@ li.checked::marker { content: &quot;\2612&quot;; }
    </widget>
    <widget class="QMenu" name="verify_menu">
     <property name="title">
-     <string>Верификация</string>
+     <string>Верификатор</string>
     </property>
     <addaction name="action_verify"/>
+    <addaction name="action_zoomin"/>
+    <addaction name="action_zoomout"/>
    </widget>
    <addaction name="file_menu"/>
    <addaction name="verify_menu"/>
@@ -167,6 +307,34 @@ li.checked::marker { content: &quot;\2612&quot;; }
    </property>
    <property name="shortcut">
     <string>Ctrl+Q</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="action_zoomin">
+   <property name="icon">
+    <iconset theme="QIcon::ThemeIcon::ZoomIn"/>
+   </property>
+   <property name="text">
+    <string>Увеличить</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+=</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::MenuRole::NoRole</enum>
+   </property>
+  </action>
+  <action name="action_zoomout">
+   <property name="icon">
+    <iconset theme="QIcon::ThemeIcon::ZoomOut"/>
+   </property>
+   <property name="text">
+    <string>Отдалить</string>
+   </property>
+   <property name="shortcut">
+    <string>Ctrl+-</string>
    </property>
    <property name="menuRole">
     <enum>QAction::MenuRole::NoRole</enum>

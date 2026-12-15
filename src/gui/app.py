@@ -8,6 +8,7 @@ from .ui_mainwindow import Ui_MainWindow
 from html import escape
 from pathlib import Path
 from dataclasses import replace
+from textwrap import indent
 from verifier.nodes import (
     Program,
     VCKind,
@@ -22,10 +23,20 @@ from verifier.parser import (
 from verifier.vc_generator import VCGenerator
 from verifier.propositional_solver import check_propositional_vcs
 from verifier.z3_adapter import check_vcs
-from verifier.reporting import VC_INVALID_MESSAGES, VC_UNKNOWN_MESSAGES, VERIFICATION_HEADINGS
+from verifier.reporting import (
+    VC_VALID_MESSAGES,
+    VC_INVALID_MESSAGES,
+    VC_UNKNOWN_MESSAGES,
+    VERIFICATION_HEADINGS,
+    VC_HEADINGS,
+    format_formula,
+)
 
 
 class MainWindow(QMainWindow):
+    MIN_FONT_SIZE = 11
+    MAX_FONT_SIZE = 16
+
     def __init__(self):
         super().__init__()
 
@@ -40,8 +51,13 @@ class MainWindow(QMainWindow):
 
         self.ui.action_verify.triggered.connect(self.verify)
         self.ui.verify_btn.clicked.connect(self.ui.action_verify.trigger)
+
+        self.ui.action_zoomin.triggered.connect(self.zoom_in)
+        self.ui.action_zoomout.triggered.connect(self.zoom_out)
         
         self.ui.action_quit.triggered.connect(self.quit)
+
+        self.ui.code_editor.setFocus()
 
     def open_file(self):
         filename, _ = QFileDialog.getOpenFileName(
@@ -140,37 +156,46 @@ class MainWindow(QMainWindow):
         elif all(vc.status is VCStatus.VALID for vc in vc_results):
             verification_status = VCStatus.VALID
 
-        self._show_verification_results(verification_status, vc_results)
+        vc_and_results = list(zip(vc_list, vc_results, strict=True))
+        self._show_verification_results(verification_status, vc_and_results)
 
-    def _show_verification_results(self, status: VCStatus, results: list[VCResult]) -> None:
+    def _show_verification_results(
+        self, status: VCStatus, checks: list[tuple[VerificationCondition, VCResult]],
+    ) -> None:
         invalid_lines: set[int] = set()
         unknown_lines: set[int] = set()
-    
+        vc_count = len(checks)
+
         heading, color = VERIFICATION_HEADINGS[status]
         html_parts = [f'<p><b style="color: {color}">{escape(heading)}</b></p>']
 
-        details = []
         for result_status, messages in (
             (VCStatus.INVALID, VC_INVALID_MESSAGES),
+            (VCStatus.VALID, VC_VALID_MESSAGES),
             (VCStatus.UNKNOWN, VC_UNKNOWN_MESSAGES),
         ):
-            for vc in results:
-                if vc.status is not result_status:
-                    continue
+            group = [(condition, vc) for condition, vc in checks if vc.status is result_status]
+            if len(group) != 0:
+                vc_heading, color = VC_HEADINGS[result_status]
+                group_heading = escape(f"{vc_heading}{len(group)} / {vc_count}")
+                html_parts.append(f'<p style="color: {color}">{group_heading}</p>')
 
+            details = []
+            for condition, vc in group:
                 message = messages.get(vc.kind, vc.name)
                 if vc.location is not None:
                     message = f"Строка {vc.location.line} - " + message
-  
-                    if status == VCStatus.INVALID:
+
+                    if result_status is VCStatus.INVALID:
                         invalid_lines.add(vc.location.line)
-                    elif status == VCStatus.UNKNOWN:
+                    elif result_status is VCStatus.UNKNOWN:
                         unknown_lines.add(vc.location.line)
 
-                lines = [message]
+                formula_text = indent(format_formula(condition.formula), "    ")
+                lines = [message, f"    УCЛОВИЕ:\n{formula_text}\n"]
 
                 if vc.counterexample:
-                    lines.append("    Контрпример:")
+                    lines.append("    КОНТРПРИМЕР:")
                     lines.extend(f"        {name} = {value}" for name, value in vc.counterexample.items())
                 elif vc.counterexample == {}:
                     lines.append("    Контрпример не требует значений переменных.")
@@ -180,12 +205,35 @@ class MainWindow(QMainWindow):
 
                 details.append("\n".join(lines))
 
-        if details:
-            body = escape("\n\n".join(details))
-            html_parts.append(f'<pre style="white-space: pre-wrap;">{body}</pre>')
+            if details:
+                body = escape("\n\n".join(details))
+                html_parts.append(f'<pre style="white-space: pre-wrap;">{body}</pre>')
 
         self.ui.result_window.setHtml("".join(html_parts))
-        self.ui.code_editor.set_diagnostics(invalid_lines, unknown_lines)
+        self.ui.code_editor.set_diagnostics(invalid_lines, unknown_lines - invalid_lines)
+
+    def change_font_size(self, delta: int) -> None:
+        font = self.ui.code_editor.font()
+
+        size = font.pointSize() + delta
+        size = max(self.MIN_FONT_SIZE, min(size, self.MAX_FONT_SIZE))
+
+        font.setPointSize(size)
+        self.ui.code_editor.setFont(font)
+
+        font = self.ui.result_window.font()
+        font.setPointSize(size)
+        self.ui.result_window.setFont(font)
+
+        self.ui.action_zoomin.setEnabled(size < self.MAX_FONT_SIZE)
+        self.ui.action_zoomout.setEnabled(size > self.MIN_FONT_SIZE)
+
+    def zoom_in(self) -> None:
+        self.change_font_size(1)
+
+    def zoom_out(self) -> None:
+        self.change_font_size(-1)
+
 
     def quit(self):
         self.close()

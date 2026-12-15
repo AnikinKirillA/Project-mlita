@@ -47,6 +47,16 @@ class Ui_MainWindow(object):
         icon2 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ProcessStop))
         self.action_quit.setIcon(icon2)
         self.action_quit.setMenuRole(QAction.MenuRole.NoRole)
+        self.action_zoomin = QAction(MainWindow)
+        self.action_zoomin.setObjectName(u"action_zoomin")
+        icon3 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ZoomIn))
+        self.action_zoomin.setIcon(icon3)
+        self.action_zoomin.setMenuRole(QAction.MenuRole.NoRole)
+        self.action_zoomout = QAction(MainWindow)
+        self.action_zoomout.setObjectName(u"action_zoomout")
+        icon4 = QIcon(QIcon.fromTheme(QIcon.ThemeIcon.ZoomOut))
+        self.action_zoomout.setIcon(icon4)
+        self.action_zoomout.setMenuRole(QAction.MenuRole.NoRole)
         self.centralwidget = QWidget(MainWindow)
         self.centralwidget.setObjectName(u"centralwidget")
         self.verticalLayout = QVBoxLayout(self.centralwidget)
@@ -55,12 +65,81 @@ class Ui_MainWindow(object):
         self.btn_layout.setObjectName(u"btn_layout")
         self.open_btn = QToolButton(self.centralwidget)
         self.open_btn.setObjectName(u"open_btn")
+        sizePolicy = QSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.open_btn.sizePolicy().hasHeightForWidth())
+        self.open_btn.setSizePolicy(sizePolicy)
+        self.open_btn.setMinimumSize(QSize(0, 32))
+        self.open_btn.setStyleSheet(u"QToolButton {\n"
+"    background-color: palette(button);\n"
+"    color: palette(button-text);\n"
+"\n"
+"    border: 1px solid #909090;\n"
+"    border-radius: 4px;\n"
+"\n"
+"    padding: 6px 12px;\n"
+"}\n"
+"\n"
+"QToolButton:hover {\n"
+"    background-color: rgba(128, 128, 128, 40);\n"
+"    border-color: #808080;\n"
+"}\n"
+"\n"
+"QToolButton:pressed {\n"
+"    background-color: rgba(128, 128, 128, 90);\n"
+"\n"
+"    padding-top: 7px;\n"
+"    padding-bottom: 5px;\n"
+"}\n"
+"\n"
+"QToolButton:focus {\n"
+"    border-color: palette(highlight);\n"
+"}\n"
+"\n"
+"QToolButton:disabled {\n"
+"    color: palette(mid);\n"
+"    border-color: palette(mid);\n"
+"}")
         self.open_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
 
         self.btn_layout.addWidget(self.open_btn)
 
         self.save_btn = QToolButton(self.centralwidget)
         self.save_btn.setObjectName(u"save_btn")
+        sizePolicy.setHeightForWidth(self.save_btn.sizePolicy().hasHeightForWidth())
+        self.save_btn.setSizePolicy(sizePolicy)
+        self.save_btn.setMinimumSize(QSize(0, 32))
+        self.save_btn.setStyleSheet(u"QToolButton {\n"
+"    background-color: palette(button);\n"
+"    color: palette(button-text);\n"
+"\n"
+"    border: 1px solid #909090;\n"
+"    border-radius: 4px;\n"
+"\n"
+"    padding: 6px 12px;\n"
+"}\n"
+"\n"
+"QToolButton:hover {\n"
+"    background-color: rgba(128, 128, 128, 40);\n"
+"    border-color: #808080;\n"
+"}\n"
+"\n"
+"QToolButton:pressed {\n"
+"    background-color: rgba(128, 128, 128, 90);\n"
+"\n"
+"    padding-top: 7px;\n"
+"    padding-bottom: 5px;\n"
+"}\n"
+"\n"
+"QToolButton:focus {\n"
+"    border-color: palette(highlight);\n"
+"}\n"
+"\n"
+"QToolButton:disabled {\n"
+"    color: palette(mid);\n"
+"    border-color: palette(mid);\n"
+"}")
         self.save_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
 
         self.btn_layout.addWidget(self.save_btn)
@@ -71,6 +150,39 @@ class Ui_MainWindow(object):
 
         self.verify_btn = QToolButton(self.centralwidget)
         self.verify_btn.setObjectName(u"verify_btn")
+        sizePolicy.setHeightForWidth(self.verify_btn.sizePolicy().hasHeightForWidth())
+        self.verify_btn.setSizePolicy(sizePolicy)
+        self.verify_btn.setMinimumSize(QSize(0, 32))
+        self.verify_btn.setStyleSheet(u"QToolButton {\n"
+"    background-color: #2E7D32;\n"
+"    color: #FFFFFF;\n"
+"\n"
+"    border: 1px solid #256628;\n"
+"    border-radius: 4px;\n"
+"\n"
+"    padding: 6px 20px;\n"
+"}\n"
+"\n"
+"QToolButton:hover {\n"
+"    background-color: #388E3C;\n"
+"}\n"
+"\n"
+"QToolButton:pressed {\n"
+"    background-color: #1B5E20;\n"
+"\n"
+"	padding-top: 7px;\n"
+"    padding-bottom: 5px;\n"
+"}\n"
+"\n"
+"QToolButton:disabled {\n"
+"    background-color: palette(button);\n"
+"    color: palette(mid);\n"
+"    border-color: palette(mid);\n"
+"}\n"
+"\n"
+"QToolButton:focus {\n"
+"    border-color: palette(highlight);\n"
+"}")
         self.verify_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
 
         self.btn_layout.addWidget(self.verify_btn)
@@ -87,6 +199,7 @@ class Ui_MainWindow(object):
         self.code_splitter.addWidget(self.code_editor)
         self.result_window = QTextBrowser(self.code_splitter)
         self.result_window.setObjectName(u"result_window")
+        self.result_window.setMinimumSize(QSize(0, 0))
         self.code_splitter.addWidget(self.result_window)
 
         self.verticalLayout.addWidget(self.code_splitter)
@@ -109,6 +222,8 @@ class Ui_MainWindow(object):
         self.file_menu.addAction(self.action_save_as)
         self.file_menu.addAction(self.action_quit)
         self.verify_menu.addAction(self.action_verify)
+        self.verify_menu.addAction(self.action_zoomin)
+        self.verify_menu.addAction(self.action_zoomout)
 
         self.retranslateUi(MainWindow)
 
@@ -133,6 +248,14 @@ class Ui_MainWindow(object):
 #if QT_CONFIG(shortcut)
         self.action_quit.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+Q", None))
 #endif // QT_CONFIG(shortcut)
+        self.action_zoomin.setText(QCoreApplication.translate("MainWindow", u"\u0423\u0432\u0435\u043b\u0438\u0447\u0438\u0442\u044c", None))
+#if QT_CONFIG(shortcut)
+        self.action_zoomin.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+=", None))
+#endif // QT_CONFIG(shortcut)
+        self.action_zoomout.setText(QCoreApplication.translate("MainWindow", u"\u041e\u0442\u0434\u0430\u043b\u0438\u0442\u044c", None))
+#if QT_CONFIG(shortcut)
+        self.action_zoomout.setShortcut(QCoreApplication.translate("MainWindow", u"Ctrl+-", None))
+#endif // QT_CONFIG(shortcut)
         self.open_btn.setText(QCoreApplication.translate("MainWindow", u"\u041e\u0442\u043a\u0440\u044b\u0442\u044c", None))
         self.save_btn.setText(QCoreApplication.translate("MainWindow", u"\u0421\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c \u043a\u0430\u043a", None))
         self.verify_btn.setText(QCoreApplication.translate("MainWindow", u"\u0412\u0435\u0440\u0438\u0444\u0438\u0446\u0438\u0440\u043e\u0432\u0430\u0442\u044c", None))
@@ -147,6 +270,6 @@ class Ui_MainWindow(object):
 "</style></head><body style=\" font-family:'Adwaita Sans'; font-size:11pt; font-weight:400; font-style:normal;\">\n"
 "<p style=\"-qt-paragraph-type:empty; margin-top:0px; margin-bottom:0px; margin-left:0px; margin-right:0px; -qt-block-indent:0; text-indent:0px;\"><br /></p></body></html>", None))
         self.file_menu.setTitle(QCoreApplication.translate("MainWindow", u"\u0424\u0430\u0439\u043b", None))
-        self.verify_menu.setTitle(QCoreApplication.translate("MainWindow", u"\u0412\u0435\u0440\u0438\u0444\u0438\u043a\u0430\u0446\u0438\u044f", None))
+        self.verify_menu.setTitle(QCoreApplication.translate("MainWindow", u"\u0412\u0435\u0440\u0438\u0444\u0438\u043a\u0430\u0442\u043e\u0440", None))
     # retranslateUi
 
