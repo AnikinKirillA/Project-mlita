@@ -2,6 +2,7 @@ from itertools import product
 from random import Random
 
 import pytest
+import z3
 
 from _formula_oracle import evaluate
 from verifier.nodes import (
@@ -13,7 +14,6 @@ from verifier.propositional_solver import check_propositional_vc
 
 @pytest.mark.parametrize("seed", [0, 7, 42])
 def test_generated_boolean_formulas_agree_with_z3(seed):
-    z3 = pytest.importorskip("z3", reason="Кросс-проверка требует пакет z3-solver")
     program = parse_program(
         '@requires("True")\n@ensures("True")\n'
         'def f(a: bool, b: bool, c: bool, d: bool) -> bool:\n'

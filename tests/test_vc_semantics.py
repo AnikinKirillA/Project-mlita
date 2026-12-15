@@ -62,7 +62,6 @@ def test_repeated_generation_resets_loop_names_and_results():
     assert len(first) == len({vc.name for vc in first}) == 4
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="MAIN использует постусловие суффикса для раннего return")
 def test_main_vc_detects_wrong_early_return():
     program = parse_program(dedent("""\
         @requires("x == 0")
@@ -76,7 +75,6 @@ def test_main_vc_detects_wrong_early_return():
     assert evaluate(main.formula, {"x": 0}) is False
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="VC цикла проверяет return по инварианту вместо ensures")
 def test_vcs_detect_a_wrong_return_from_a_loop():
     program = parse_program(dedent("""\
         @requires("x == 1")
