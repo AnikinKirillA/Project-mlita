@@ -1,0 +1,15 @@
+@requires("dividend >= 0 and divisor > 0")
+@ensures("result >= 0 and divisor * result <= dividend < divisor * (result + 1)")
+def floor_division(dividend: int, divisor: int) -> int:
+    quotient = 0
+    remainder = dividend
+
+    while remainder >= divisor:
+        invariant(
+            divisor > 0 and quotient >= 0 and remainder >= 0
+            and dividend == divisor * quotient + remainder
+        )
+        remainder = remainder - divisor
+        quotient = quotient + 1
+
+    return quotient

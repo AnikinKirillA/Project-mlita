@@ -1,0 +1,47 @@
+@requires("denominator > 0 and (part == 0 or part == 1)")
+@ensures(
+    "factor > 0 and reduced_denominator > 0"
+    " and numerator == factor * reduced_numerator"
+    " and denominator == factor * reduced_denominator"
+    " and ((part == 0 and result == reduced_numerator)"
+    "      or (part == 1 and result == reduced_denominator))"
+)
+def simplify_broken(numerator: int, denominator: int, part: int) -> int:
+    factor = numerator
+    other = denominator
+    if factor < 0:
+        factor = -factor
+    if factor == 0:
+        factor = denominator
+
+    while factor != other:
+        invariant(factor > 0 and other > 0 and denominator > 0 and (part == 0 or part == 1))
+        if factor > other:
+            factor = factor - other
+        else:
+            other = other - factor
+
+    numerator_left = numerator
+    denominator_left = denominator
+    reduced_numerator = 0
+    reduced_denominator = 0
+
+    while numerator_left != 0 or denominator_left != 0:
+        invariant(
+            factor > 0 and denominator > 0 and (part == 0 or part == 1)
+            and numerator == numerator_left + factor * reduced_numerator
+            and denominator == denominator_left + factor * reduced_denominator
+        )
+        if numerator_left > 0:
+            numerator_left = numerator_left - factor
+            reduced_numerator = reduced_numerator + 1
+        elif numerator_left < 0:
+            numerator_left = numerator_left + factor
+            reduced_numerator = reduced_numerator - 1
+        if denominator_left > 0:
+            denominator_left = denominator_left - factor
+            reduced_denominator = reduced_denominator + 1
+
+    if part == 0:
+        return reduced_numerator
+    return denominator

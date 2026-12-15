@@ -1,4 +1,0 @@
-@requires("power >= 0")
-@ensures("result == coefficient * power")
-def derivative_coefficient(coefficient: int, power: int) -> int:
-    return coefficient * power
