@@ -64,6 +64,7 @@ class _Parser:
         self.filename = filename
         self.parameter_types: dict[str, Type] = {}
         self.variables: dict[str, Type] = {}
+        self.return_type: Type
 
     def source_location(self, node: ast.AST) -> SourceLocation:
         line = getattr(node, "lineno", 1)
@@ -102,7 +103,7 @@ class _Parser:
             raise self.error(module.body[1], "На вход подаётся ровно одна функция")
 
         parameters = self.parameters(function)
-        return_type = self.annotation_type(function.returns, function)
+        self.return_type = self.annotation_type(function.returns, function)
         contracts = self.contracts(function)
         body = Sequence([self.statement(stmt) for stmt in function.body])
         return Program(
@@ -112,7 +113,7 @@ class _Parser:
             requires=contracts["requires"],
             ensures=contracts["ensures"],
             body=body,
-            return_type=return_type,
+            return_type=self.return_type,
             location=self.source_location(function),
         )
 
@@ -175,7 +176,10 @@ class _Parser:
         if isinstance(node, ast.While):
             return self.while_statement(node)
         if isinstance(node, ast.Return) and node.value is not None:
-            return Return(self.expression(node.value))
+            expression = self.expression(node.value)
+            actual_type = self.infer_type(expression, node.value)
+            self.check_value_type(node.value, actual_type, self.return_type, "return")
+            return Return(expression)
         if isinstance(node, ast.Pass):
             return Sequence([])
         raise self.error(node, f"Неподдерживаемая команда: {type(node).__name__}")
@@ -213,15 +217,22 @@ class _Parser:
         if name == "result":
             raise self.error(target, "Имя result зарезервировано для постусловия")
         expression = self.expression(value)
+        actual_type = self.infer_type(expression, value)
         known_type = self.parameter_types.get(name) or self.variables.get(name)
         declared_type = self.annotation_type(annotation, target) if annotation else known_type
         if declared_type is None:
-            declared_type = self.infer_type(expression, value)
+            declared_type = actual_type
         if known_type is not None and declared_type != known_type:
             raise self.error(target, f"Повторное объявление {name} с другим типом")
+        self.check_value_type(value, actual_type, declared_type, f"Переменная {name}")
         if name not in self.parameter_types:
             self.variables[name] = declared_type
         return Assign(name, expression)
+
+    def check_value_type(self, node: ast.expr, actual: Type, expected: Type, context: str) -> None:
+        if actual == expected or (actual == Type.INT and expected == Type.REAL):
+            return
+        raise self.error(node, f"{context}: ожидается {expected.value}, получен {actual.value}")
 
     def infer_type(self, expression: Expr, source_node: ast.expr) -> Type:
         if isinstance(expression, IntConst):
@@ -229,7 +240,7 @@ class _Parser:
         if isinstance(expression, Variable):
             known_type = self.parameter_types.get(expression.name) or self.variables.get(expression.name)
             if known_type is None:
-                raise self.error(source_node, f"Не удалось определить тип переменной {expression.name}")
+                raise self.error(source_node, f"Необъявленная переменная {expression.name}")
             return known_type
         if isinstance(expression, BinaryExpr):
             left = self.infer_type(expression.left, source_node)
