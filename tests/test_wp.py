@@ -1,5 +1,4 @@
 from copy import deepcopy
-from pathlib import Path
 from textwrap import dedent
 import unittest
 
@@ -249,8 +248,19 @@ class WeakestPreconditionTests(unittest.TestCase):
             calculate_wp(Sequence([Statement()]), BoolConst(True))
 
     def test_wp_of_parsed_example_program(self):
-        source = Path(__file__).resolve().parents[1] / "examples" / "program_01.txt"
-        program = parse_program(source.read_text(encoding="utf-8"), filename=str(source))
+        program = parse_program(dedent("""\
+            @requires("x == 7")
+            @ensures("result == 10")
+            def calculate(x: int) -> int:
+                y = x + 3
+
+                if y > 5:
+                    y = y * 2
+                else:
+                    y = y - 1
+
+                return y
+            """))
         initial_y = BinaryExpr(ArithmeticOp.ADD, Variable("x"), IntConst(3))
         condition = Compare(CompareOp.GT, initial_y, IntConst(5))
         then_wp = Compare(
