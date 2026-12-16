@@ -46,6 +46,6 @@
 ## Запуск из корня проекта
 
 ```text
-python -m main -i examples/role_7/gcd.txt
+python -m main -i examples/gcd.txt
 python -m pytest -q tests/test_role_7_examples.py
 ```
