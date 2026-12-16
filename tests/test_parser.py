@@ -1,4 +1,3 @@
-from pathlib import Path
 from textwrap import dedent
 import unittest
 
@@ -28,11 +27,23 @@ from verifier.parser import ParseError, parse_formula, parse_program
 # python3 -m unittest discover -s tests -v
 class ParserTests(unittest.TestCase):
     def test_architect_example(self):
-        source = Path(__file__).resolve().parents[1] / "examples" / "program_01.txt"
+        source = dedent("""\
+            @requires("x == 7")
+            @ensures("result == 10")
+            def calculate(x: int) -> int:
+                y = x + 3
+
+                if y > 5:
+                    y = y * 2
+                else:
+                    y = y - 1
+
+                return y
+            """)
         x = Variable("x")
         y = Variable("y")
         self.assertEqual(
-            parse_program(source.read_text(encoding="utf-8"), filename=str(source)),
+            parse_program(source),
             Program(
                 name="calculate",
                 parameters=[Parameter("x", Type.INT)],

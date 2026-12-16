@@ -11,7 +11,7 @@ from verifier.vc_generator import generate_vcs
 from verifier.z3_adapter import check_vcs
 
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "role_7"
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 LOOP_CONDITIONS = {
     VCKind.LOOP_INITIALIZATION,
     VCKind.LOOP_PRESERVATION,

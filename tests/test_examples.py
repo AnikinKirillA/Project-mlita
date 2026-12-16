@@ -1,4 +1,4 @@
-from pathlib import Path
+from textwrap import dedent
 
 import pytest
 
@@ -7,12 +7,20 @@ from verifier.parser import ParseError, parse_program
 from verifier.vc_generator import generate_vcs
 
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+def test_branching_program_violates_contract_at_the_only_allowed_input():
+    program = parse_program(dedent("""\
+        @requires("x == 7")
+        @ensures("result == 10")
+        def calculate(x: int) -> int:
+            y = x + 3
 
+            if y > 5:
+                y = y * 2
+            else:
+                y = y - 1
 
-def test_program_01_violates_its_contract_at_the_only_allowed_input():
-    path = EXAMPLES / "program_01.txt"
-    program = parse_program(path.read_text(encoding="utf-8"), filename=str(path))
+            return y
+        """))
     [main] = generate_vcs(program)
     assert main.name == "main"
     assert evaluate(program.requires, {"x": 7}) is True
@@ -22,9 +30,19 @@ def test_program_01_violates_its_contract_at_the_only_allowed_input():
         assert evaluate(main.formula, {"x": outside_precondition}) is True
 
 
-def test_program_02_reports_the_syntax_error_with_its_source_location():
-    path = EXAMPLES / "program_02.txt"
+def test_invalid_function_reports_the_syntax_error_with_its_source_location():
+    source = dedent("""\
+        @requires("x == 7")
+        @ensures("result == 10")
+        def calculate -> int
+            y = x + 3
+
+            if y > 5:
+
+            return y
+        """)
+    filename = "invalid_function.txt"
     with pytest.raises(ParseError) as error:
-        parse_program(path.read_text(encoding="utf-8"), filename=str(path))
-    assert error.value.filename == str(path)
+        parse_program(source, filename=filename)
+    assert error.value.filename == filename
     assert error.value.lineno == 3
