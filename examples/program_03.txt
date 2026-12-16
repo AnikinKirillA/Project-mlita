@@ -1,8 +1,0 @@
-@requires("balance >= 0 and payment > 0")
-@ensures("0 <= result < payment")
-def remaining_balance(balance: int, payment: int) -> int:
-    while balance > 0:
-        invariant(balance >= 0 and payment > 0)
-        balance = balance - payment
-
-    return balance
