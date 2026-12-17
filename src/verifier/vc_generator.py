@@ -67,6 +67,31 @@ def _contains_while(statement: Statement) -> bool:
             return False
 
 
+def _always_returns(statement: Statement) -> bool:
+    """Проверить, завершает ли команда выполнение функции на всех путях."""
+    match statement:
+        case Return():
+            return True
+        case If(_condition, then_branch, else_branch):
+            return _always_returns(then_branch) and _always_returns(else_branch)
+        case Sequence(statements):
+            # Достаточно первой команды, которая гарантированно завершает функцию:
+            # всё, что расположено после неё, недостижимо.
+            return any(_always_returns(command) for command in statements)
+        case _:
+            return False
+
+
+def _reachable_prefix(statements: list[Statement]) -> list[Statement]:
+    """Оставить последовательность только до первой безусловной остановки."""
+    result: list[Statement] = []
+    for command in statements:
+        result.append(command)
+        if _always_returns(command):
+            break
+    return result
+
+
 def _calculate_vc_wp(
     statement: Statement,
     postcondition: Formula,
@@ -83,7 +108,9 @@ def _calculate_vc_wp(
     match statement:
         case Sequence(statements):
             result = postcondition
-            for command in reversed(statements):
+            # Команды после return (или if, обе ветви которого возвращают)
+            # не влияют на результат выполнения программы.
+            for command in reversed(_reachable_prefix(statements)):
                 result = _calculate_vc_wp(
                     command, result, return_postcondition
                 )
@@ -123,7 +150,8 @@ def _calculate_wp_for_if_loops(
     match statement:
         case Sequence(statements):
             result = postcondition
-            for command in reversed(statements):
+            # Не включаем в WP недостижимый хвост после безусловного return.
+            for command in reversed(_reachable_prefix(statements)):
                 result = _calculate_wp_for_if_loops(
                     command,
                     result,
@@ -382,6 +410,12 @@ class VCGenerator:
                 current_path = []
             else:
                 current_path.append(_PathStep("statement", command))
+
+            # return завершает функцию. То же верно для if, если обе его
+            # ветви гарантированно завершаются через return.
+            # Следующие команды недостижимы и не должны порождать VC.
+            if _always_returns(command):
+                break
 
     def _process_while(
         self,
