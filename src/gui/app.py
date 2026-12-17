@@ -11,7 +11,6 @@ from dataclasses import replace
 from textwrap import indent
 from verifier.nodes import (
     Program,
-    VCKind,
     VCStatus,
     VerificationCondition,
     VCResult
