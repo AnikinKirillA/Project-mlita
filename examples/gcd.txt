@@ -1,16 +1,34 @@
 @requires("a > 0 and b > 0")
-@ensures("1 <= result <= a and result <= b")
+@ensures(
+    "1 <= result <= a and result <= b"
+    " and a == (p + q) * result"
+    " and b == (r + s) * result"
+    " and p * s - q * r == 1"
+)
 def gcd(a: int, b: int) -> int:
     x = a
     y = b
 
+    p = 1
+    q = 0
+    r = 0
+    s = 1
+
     while x != y:
         invariant(
             1 <= x <= a and 1 <= y <= b
+            and a == p * x + q * y
+            and b == r * x + s * y
+            and p * s - q * r == 1
         )
+
         if x > y:
             x = x - y
+            q = q + p
+            s = s + r
         else:
             y = y - x
+            p = p + q
+            r = r + s
 
     return x
