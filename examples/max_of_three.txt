@@ -1,0 +1,12 @@
+@requires("a >= 0 and b >= 0 and c >= 0")
+@ensures(
+    "result >= a and result >= b and result >= c "
+    "and (result == a or result == b or result == c)"
+)
+def max_of_three(a: int, b: int, c: int) -> int:
+    best = a
+    if b > best:
+        best = b
+    if c > best:
+        best = c
+    return best
