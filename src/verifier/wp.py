@@ -25,9 +25,9 @@ def substitute_expr(
     variable: str,
     replacement: Expr
 ) -> Expr:
-    """Подставить выражение вместо переменной в арифметическом AST.
+    """Подставить выражение вместо переменной в AST.
 
-    expression  — исходное арифметическое выражение.
+    expression  — исходное выражение.
     variable    — имя заменяемой переменной.
     replacement — выражение, подставляемое вместо переменной.
 
@@ -39,14 +39,17 @@ def substitute_expr(
         Результат: (y + 3) * 2
     """
     match expression:
+        case Compare() | LogicExpr() | Not():
+            return substitute_formula(expression, variable, replacement)
+
         case Variable(name):
             # Если имя переменной совпадает, заменяем весь узел.
             # Внутрь replacement повторно не заходим, поскольку
             # оно само может содержать заменяемую переменную.
             return replacement if name == variable else expression
 
-        case IntConst():
-            # Числовые константы не содержат переменных.
+        case IntConst() | BoolConst():
+            # Константы не содержат переменных.
             return expression
 
         case BinaryExpr(op, left, right):
@@ -85,6 +88,14 @@ def substitute_formula(
         Результат: (y + 3 > 5) and (y + 3 < 10)
     """
     match formula:
+        case Variable(name) if name == variable:
+            if not isinstance(replacement, Formula):
+                raise TypeError("В формуле ожидается логическое выражение")
+            return replacement
+
+        case Variable():
+            return formula
+
         case BoolConst():
             # Логические константы True и False
             # не содержат переменных.
@@ -92,7 +103,7 @@ def substitute_formula(
 
         case Compare(op, left, right):
             # op — операция сравнения (==, !=, <, >, ...).
-            # left, right — арифметические выражения.
+            # left, right — выражения.
             return Compare(
                 op,
                 substitute_expr(left, variable, replacement),
@@ -231,7 +242,7 @@ def _calculate_wp(
             return statement.invariant
 
         case Return(value):
-            # value — возвращаемое арифметическое выражение.
+            # value — возвращаемое выражение.
             #
             # Подставляем его вместо специальной переменной
             # result в исходном постусловии функции.

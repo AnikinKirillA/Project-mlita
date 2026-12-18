@@ -24,11 +24,11 @@ class Parameter:
 # ==========================================
 
 class Expr:
-    """Арифметические выражения."""
+    """Выражения, вычисляющие значения."""
     pass
 
 
-class Formula:
+class Formula(Expr):
     """Логические выражения и условия."""
     pass
 
@@ -54,7 +54,9 @@ class IntConst(Expr):
 
 
 @dataclass
-class Variable(Expr):
+class Variable(Formula):
+    """Тип переменной определяется её объявлением."""
+
     name: str
 
 
