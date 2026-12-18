@@ -1,15 +1,82 @@
 from itertools import product
 from random import Random
+from textwrap import dedent
 
 import pytest
 import z3
 
 from _formula_oracle import evaluate
 from verifier.nodes import (
-    BoolConst, LogicExpr, LogicOp, Not, Variable, VCKind, VCStatus, VerificationCondition,
+    BoolConst, Compare, CompareOp, LogicExpr, LogicOp, Not, Variable, VCKind, VCStatus,
+    VerificationCondition,
 )
 from verifier.parser import parse_program
 from verifier.propositional_solver import check_propositional_vc
+from verifier.vc_generator import generate_vcs
+from verifier.z3_adapter import check_z3_vc
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("""
+            @requires("True")
+            @ensures("result == True")
+            def f() -> bool:
+                return True
+        """, VCStatus.VALID),
+        ("""
+            @requires("flag")
+            @ensures("result == True")
+            def f(flag: bool) -> bool:
+                if flag:
+                    return False
+                return True
+        """, VCStatus.INVALID),
+        ("""
+            @requires("True")
+            @ensures("result == flag")
+            def f(flag: bool) -> bool:
+                if flag:
+                    return True
+                return False
+        """, VCStatus.VALID),
+        ("""
+            @requires("True")
+            @ensures("result == ((a and not b) or (not a and b))")
+            def xor(a: bool, b: bool) -> bool:
+                different = a != b
+                return different
+        """, VCStatus.VALID),
+        ("""
+            @requires("True")
+            @ensures("not result")
+            def f(flag: bool) -> bool:
+                while flag:
+                    invariant(True)
+                    flag = False
+                return flag
+        """, VCStatus.VALID),
+        ("""
+            @requires("True")
+            @ensures("((a_high != b_high) and result == b_high) or ((a_high == b_high) and result == (not a_low and b_low))")
+            def binary_less_than(a_high: bool, a_low: bool, b_high: bool, b_low: bool) -> bool:
+                return (not a_high and b_high) or (a_high == b_high and not a_low and b_low)
+        """, VCStatus.VALID),
+    ],
+    ids=["return-true", "counterexample", "if-flag", "xor", "while-flag", "binary-less-than"],
+)
+def test_boolean_programs_agree_in_dpll_and_z3(source, expected):
+    program = parse_program(dedent(source))
+    for vc in generate_vcs(program):
+        dpll = check_propositional_vc(vc, program)
+        smt = check_z3_vc(vc, program)
+        assert dpll is not None
+        assert dpll.status is smt.status is expected
+        if expected is VCStatus.INVALID:
+            for result in (dpll, smt):
+                assert result.counterexample == {"flag": "True"}
+                assert evaluate(vc.formula, {"flag": True}) is False
 
 
 @pytest.mark.parametrize("seed", [0, 7, 42])
@@ -26,6 +93,8 @@ def test_generated_boolean_formulas_agree_with_z3(seed):
         LogicOp.AND: z3.And,
         LogicOp.OR: z3.Or,
         LogicOp.IMPLIES: z3.Implies,
+        CompareOp.EQ: lambda left, right: left == right,
+        CompareOp.NE: z3.Xor,
     }
     random = Random(seed)
 
@@ -38,7 +107,8 @@ def test_generated_boolean_formulas_agree_with_z3(seed):
         op = random.choice(list(operators))
         left, z3_left = generate(depth - 1)
         right, z3_right = generate(depth - 1)
-        return LogicExpr(op, left, right), operators[op](z3_left, z3_right)
+        formula = Compare(op, left, right) if isinstance(op, CompareOp) else LogicExpr(op, left, right)
+        return formula, operators[op](z3_left, z3_right)
 
     for index, depth in enumerate([2, 3, 4, 5] * 16):
         formula, z3_formula = generate(depth)

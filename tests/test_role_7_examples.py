@@ -7,6 +7,7 @@ import pytest
 from _formula_oracle import evaluate
 from verifier.nodes import VCKind, VCStatus
 from verifier.parser import parse_program
+from verifier.propositional_solver import check_propositional_vc
 from verifier.vc_generator import generate_vcs
 from verifier.z3_adapter import check_vcs
 
@@ -33,9 +34,11 @@ def load_example(name):
         assert condition
 
     path = EXAMPLES / f"{name}.txt"
+    source = path.read_text(encoding="utf-8")
+    program = parse_program(source, filename=str(path))
     namespace = {"requires": contract, "ensures": contract, "invariant": invariant}
-    exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), namespace)
-    return namespace[name]
+    exec(compile(source, str(path), "exec"), namespace)
+    return namespace[program.name]
 
 
 @pytest.fixture(scope="module")
@@ -97,7 +100,7 @@ def test_gcd_contract_excludes_zero_and_negative_inputs():
     assert evaluate(program.requires, {"a": 1, "b": 1})
 
 
-def test_gcd_bounds_contract_also_allows_one_when_gcd_is_larger():
+def test_gcd_contract_rejects_constant_one_when_gcd_is_larger():
     path = EXAMPLES / "gcd.txt"
     source = path.read_text(encoding="utf-8")
     mutated_source = source.replace("    return x\n", "    return 1\n")
@@ -105,35 +108,44 @@ def test_gcd_bounds_contract_also_allows_one_when_gcd_is_larger():
     program = parse_program(mutated_source, filename=str(path))
     results = check_vcs(generate_vcs(program), program)
 
-    assert results and all(result.status is VCStatus.VALID for result in results)
-    assert evaluate(program.ensures, {"a": 48, "b": 18, "result": 1})
-    assert gcd(48, 18) == 6
-
-
-def test_broken_gcd_has_a_counterexample_at_loop_exit():
-    program, results = verify_example("gcd_broken.txt")
-
     assert {result.kind: result.status for result in results} == {
         VCKind.MAIN: VCStatus.VALID,
         VCKind.LOOP_INITIALIZATION: VCStatus.VALID,
         VCKind.LOOP_PRESERVATION: VCStatus.VALID,
         VCKind.LOOP_EXIT: VCStatus.INVALID,
     }
-    [failure] = [result for result in results if result.status is VCStatus.INVALID]
-    assert failure.counterexample is not None
-    state = {name: int(value) for name, value in failure.counterexample.items()}
+    state = {"a": 48, "b": 18, "p": 3, "q": 5, "r": 1, "s": 2}
+    assert evaluate(program.ensures, {**state, "result": gcd(48, 18)})
+    assert not evaluate(program.ensures, {**state, "result": 1})
+
+
+def test_broken_gcd_has_a_counterexample_at_loop_initialization():
+    program, results = verify_example("gcd_broken.txt")
+
+    assert {result.kind: result.status for result in results} == {
+        VCKind.MAIN: VCStatus.INVALID,
+        VCKind.LOOP_INITIALIZATION: VCStatus.INVALID,
+        VCKind.LOOP_PRESERVATION: VCStatus.VALID,
+        VCKind.LOOP_EXIT: VCStatus.VALID,
+    }
+    [initialization] = [
+        result for result in results if result.kind is VCKind.LOOP_INITIALIZATION
+    ]
+    assert initialization.counterexample is not None
+    state = {name: int(value) for name, value in initialization.counterexample.items()}
+    [condition] = [
+        vc for vc in generate_vcs(program) if vc.kind is VCKind.LOOP_INITIALIZATION
+    ]
     assert evaluate(program.requires, state)
-
-    # A loop-exit model describes a local state satisfying the invariant.
-    assert state["x"] == state["y"]
-    assert not evaluate(program.ensures, {**state, "result": state["x"] + 1})
+    assert not evaluate(condition.formula, state)
 
 
-@pytest.mark.parametrize(("a", "b"), [(1, 1), (6, 6), (6, 18), (18, 6)])
-def test_broken_gcd_violates_bounds_on_concrete_inputs(a, b):
-    actual = load_example("gcd_broken")(a, b)
-    assert actual == gcd(a, b) + 1
-    assert actual > min(a, b)
+@pytest.mark.parametrize(("a", "b"), [(6, 18), (18, 6), (13, 14), (14, 13)])
+def test_broken_gcd_violates_invariant_on_first_iteration(a, b):
+    gcd_broken = load_example("gcd_broken")
+
+    with pytest.raises(AssertionError):
+        gcd_broken(a, b)
 
 
 @pytest.mark.parametrize("dividend", range(33))
@@ -243,3 +255,37 @@ def test_broken_simplify_changes_the_fraction():
 
     assert (numerator, denominator) == (3, 24)
     assert Fraction(numerator, denominator) != Fraction(18, 24)
+
+
+@pytest.mark.parametrize("left", range(4))
+@pytest.mark.parametrize("right", range(4))
+def test_binary_less_than_for_all_two_bit_numbers(left, right):
+    a_high, a_low = map(bool, divmod(left, 2))
+    b_high, b_low = map(bool, divmod(right, 2))
+
+    compare = load_example("binary_less_than")
+    assert compare(a_high, a_low, b_high, b_low) is (left < right)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected_status"),
+    [
+        ("binary_less_than", VCStatus.VALID),
+        ("binary_less_than_broken", VCStatus.INVALID),
+    ],
+)
+def test_binary_less_than_verdict(name, expected_status):
+    program, [smt] = verify_example(f"{name}.txt")
+    [condition] = generate_vcs(program)
+    sat = check_propositional_vc(condition, program)
+
+    assert condition.kind is VCKind.MAIN
+    assert sat is not None
+    assert sat.status is smt.status is expected_status
+    if expected_status is VCStatus.INVALID:
+        counterexample = {"a_high": True, "a_low": False, "b_high": False, "b_low": True}
+        expected_model = {name: str(value) for name, value in counterexample.items()}
+        assert sat.counterexample == smt.counterexample == expected_model
+        actual = load_example(name)(**counterexample)
+        assert actual is True
+        assert not evaluate(program.ensures, {**counterexample, "result": actual})

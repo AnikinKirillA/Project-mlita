@@ -104,8 +104,8 @@ class _Parser:
 
         parameters = self.parameters(function)
         self.return_type = self.annotation_type(function.returns, function)
-        contracts = self.contracts(function)
         body = Sequence([self.statement(stmt) for stmt in function.body])
+        contracts = self.contracts(function)
         return Program(
             name=function.name,
             parameters=parameters,
@@ -158,7 +158,11 @@ class _Parser:
             if not isinstance(argument, ast.Constant) or not isinstance(argument.value, str):
                 raise self.error(argument, f"@{name} ожидает строку с формулой")
             try:
-                contracts[name] = parse_formula(argument.value, filename=self.filename)
+                parser = _Parser(argument.value.strip(), self.filename)
+                parser.parameter_types = self.parameter_types | self.variables
+                if name == "ensures":
+                    parser.parameter_types["result"] = self.return_type
+                contracts[name] = parser.condition(parser.syntax(mode="eval").body)
             except ParseError as exc:
                 raise self.error(argument, f"Ошибка в @{name}: {exc.msg}") from exc
         for name in ("requires", "ensures"):
@@ -172,7 +176,7 @@ class _Parser:
         if isinstance(node, ast.AnnAssign) and node.value is not None:
             return self.assignment(node.target, node.value, node.annotation)
         if isinstance(node, ast.If):
-            return If(self.formula(node.test), self.block(node.body), self.block(node.orelse))
+            return If(self.condition(node.test), self.block(node.body), self.block(node.orelse))
         if isinstance(node, ast.While):
             return self.while_statement(node)
         if isinstance(node, ast.Return) and node.value is not None:
@@ -197,8 +201,8 @@ class _Parser:
                 raise self.error(marker, "Первой командой в теле while должен быть invariant(...)")
 
         return While(
-            condition=self.formula(node.test),
-            invariant=self.formula(call.args[0]),
+            condition=self.condition(node.test),
+            invariant=self.condition(call.args[0]),
             body=Sequence([self.statement(stmt) for stmt in statements]),
             location=self.source_location(node),
         )
@@ -237,6 +241,8 @@ class _Parser:
     def infer_type(self, expression: Expr, source_node: ast.expr) -> Type:
         if isinstance(expression, IntConst):
             return Type.INT
+        if isinstance(expression, BoolConst):
+            return Type.BOOL
         if isinstance(expression, Variable):
             known_type = self.parameter_types.get(expression.name) or self.variables.get(expression.name)
             if known_type is None:
@@ -248,6 +254,23 @@ class _Parser:
             if Type.BOOL in (left, right):
                 raise self.error(source_node, "Арифметика ожидает числовые операнды")
             return Type.REAL if Type.REAL in (left, right) else Type.INT
+        if isinstance(expression, Compare):
+            left = self.infer_type(expression.left, source_node)
+            right = self.infer_type(expression.right, source_node)
+            if Type.BOOL in (left, right) and (
+                left != right or expression.op not in (CompareOp.EQ, CompareOp.NE)
+            ):
+                raise self.error(source_node, "Несовместимые типы операндов для сравнения")
+            return Type.BOOL
+        if isinstance(expression, LogicExpr):
+            for operand in (expression.left, expression.right):
+                actual_type = self.infer_type(operand, source_node)
+                self.check_value_type(source_node, actual_type, Type.BOOL, "Условие")
+            return Type.BOOL
+        if isinstance(expression, Not):
+            actual_type = self.infer_type(expression.operand, source_node)
+            self.check_value_type(source_node, actual_type, Type.BOOL, "Условие")
+            return Type.BOOL
         raise TypeError(f"Неизвестный узел выражения: {type(expression).__name__}")
 
     def expression(self, node: ast.expr) -> Expr:
@@ -255,27 +278,45 @@ class _Parser:
             return IntConst(node.value)
         if isinstance(node, ast.Name):
             return Variable(node.id)
+        if (
+            isinstance(node, (ast.BoolOp, ast.Compare))
+            or isinstance(node, ast.Constant) and type(node.value) is bool
+            or isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not)
+        ):
+            return self.formula(node, allow_numeric_constants=False)
         if isinstance(node, ast.BinOp):
             op = _ARITHMETIC.get(type(node.op))
             if op is not None:
                 return BinaryExpr(op, self.expression(node.left), self.expression(node.right))
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             operand = self.expression(node.operand)
-            if isinstance(node.op, ast.UAdd):
-                return operand
             if isinstance(operand, IntConst):
-                return IntConst(-operand.value)
-            return BinaryExpr(ArithmeticOp.SUB, IntConst(0), operand)
-        raise self.error(node, "Ожидается переменная или арифметическое выражение с +, - и *")
+                return operand if isinstance(node.op, ast.UAdd) else IntConst(-operand.value)
+            op = ArithmeticOp.ADD if isinstance(node.op, ast.UAdd) else ArithmeticOp.SUB
+            return BinaryExpr(op, IntConst(0), operand)
+        raise self.error(node, "Ожидается переменная, булево или арифметическое выражение")
 
-    def formula(self, node: ast.expr) -> Formula:
+    def condition(self, node: ast.expr) -> Formula:
+        formula = self.formula(node)
+        self.check_value_type(node, self.infer_type(formula, node), Type.BOOL, "Условие")
+        return formula
+
+    def formula(self, node: ast.expr, *, allow_numeric_constants: bool = True) -> Formula:
+        if isinstance(node, ast.Name):
+            return Variable(node.id)
         if isinstance(node, ast.Constant):
-            if type(node.value) is bool or (type(node.value) is int and node.value in (0, 1)):
+            if type(node.value) is bool or (
+                allow_numeric_constants and type(node.value) is int and node.value in (0, 1)
+            ):
                 return BoolConst(bool(node.value))
         if isinstance(node, ast.BoolOp):
-            return self.join_formulas(_LOGIC[type(node.op)], [self.formula(v) for v in node.values])
+            operands = [
+                self.formula(value, allow_numeric_constants=allow_numeric_constants)
+                for value in node.values
+            ]
+            return self.join_formulas(_LOGIC[type(node.op)], operands)
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
-            return Not(self.formula(node.operand))
+            return Not(self.formula(node.operand, allow_numeric_constants=allow_numeric_constants))
         if isinstance(node, ast.Compare):
             comparisons = []
             left = self.expression(node.left)

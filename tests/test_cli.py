@@ -52,6 +52,30 @@ def test_invalid_contract_reports_counterexample(tmp_path):
     assert "        x = 0" in result.stdout.splitlines()
 
 
+@pytest.mark.parametrize(
+    ("returned", "verdict"),
+    [
+        ("True", "Программа прошла проверку!"),
+        ("False", "Программа не прошла проверку!"),
+    ],
+)
+def test_boolean_return_literals(tmp_path, returned, verdict):
+    path = tmp_path / "boolean.txt"
+    path.write_text(dedent(f"""\
+        @requires("flag")
+        @ensures("result == True")
+        def f(flag: bool) -> bool:
+            if flag:
+                return {returned}
+            return False
+        """), encoding="utf-8")
+
+    result = cli("-i", str(path))
+
+    assert result.returncode == 0
+    assert verdict in result.stdout
+
+
 def test_missing_file_is_a_controlled_error(tmp_path):
     result = cli("-i", str(tmp_path / "missing.txt"))
     assert result.returncode == 1

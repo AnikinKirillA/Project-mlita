@@ -64,6 +64,11 @@ def test_positional_only_parameter_and_unicode_source():
         (function("x = flag + 1\n    return x", "x: int, flag: bool"), "числовые операнды"),
         (function("return x").replace("-> int", "-> bool"), "return: ожидается bool, получен int"),
         (function("x = flag\n    return x", "x: int, flag: bool"), "ожидается int, получен bool"),
+        (function("return True"), "return: ожидается int, получен bool"),
+        (function("return +True"), "числовые операнды"),
+        (function("return True and 0").replace("-> int", "-> bool"), "булева константа"),
+        (function("if x:\n        return x\n    return 0"), "ожидается bool, получен int"),
+        (function("return 0").replace('ensures("True")', 'ensures("result == False")'), "Несовместимые типы"),
     ],
 )
 def test_rejects_invalid_expression_types(source, message):

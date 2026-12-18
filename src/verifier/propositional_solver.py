@@ -3,7 +3,7 @@
 from itertools import count
 
 from .nodes import (
-    BoolConst, Formula, LogicExpr, LogicOp, Not, Program, Type,
+    BoolConst, Compare, CompareOp, Expr, Formula, LogicExpr, LogicOp, Not, Program, Type,
     Variable, VCResult, VCStatus, VerificationCondition,
 )
 
@@ -20,7 +20,7 @@ def _to_cnf(formula: Formula, types: dict[str, Type]):
     numbers = count(1)
 
     # положительное число — переменная, отрицательное - её отрицание
-    def encode(node: Formula | Variable) -> int:
+    def encode(node: Expr) -> int:
         if isinstance(node, Variable):
             if types.get(node.name) is not Type.BOOL:
                 raise _UnsupportedFormula
@@ -36,6 +36,21 @@ def _to_cnf(formula: Formula, types: dict[str, Type]):
 
         if isinstance(node, Not):
             return -encode(node.operand)
+
+        if isinstance(node, Compare):
+            if node.op not in (CompareOp.EQ, CompareOp.NE):
+                raise _UnsupportedFormula
+            left = encode(node.left)
+            right = encode(node.right)
+            result = next(numbers)
+            # result истинно, когда операнды равны.
+            clauses.extend([
+                (-result, -left, right),
+                (-result, left, -right),
+                (result, left, right),
+                (result, -left, -right),
+            ])
+            return result if node.op is CompareOp.EQ else -result
 
         if not isinstance(node, LogicExpr):
             raise _UnsupportedFormula
