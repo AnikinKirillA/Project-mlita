@@ -3,12 +3,6 @@
     "factor > 0 and reduced_denominator > 0"
     " and numerator == factor * reduced_numerator"
     " and denominator == factor * reduced_denominator"
-    " and a == (p + q) * factor"
-    " and denominator == (r + s) * factor"
-    " and p * s - q * r == 1"
-    " and ((numerator > 0 and a == numerator)"
-    "      or (numerator < 0 and a == -numerator)"
-    "      or (numerator == 0 and a == denominator))"
     " and ((part == 0 and result == reduced_numerator)"
     "      or (part == 1 and result == reduced_denominator))"
 )
@@ -25,7 +19,7 @@ def simplify_broken(numerator: int, denominator: int, part: int) -> int:
 
     p = 1
     q = 0
-    r = 1  # Ошибка: должно быть 0
+    r = 0
     s = 1
 
     while factor != other:
@@ -35,11 +29,7 @@ def simplify_broken(numerator: int, denominator: int, part: int) -> int:
             and a == p * factor + q * other
             and denominator == r * factor + s * other
             and p * s - q * r == 1
-            and denominator > 0
             and (part == 0 or part == 1)
-            and ((numerator > 0 and a == numerator)
-                 or (numerator < 0 and a == -numerator)
-                 or (numerator == 0 and a == denominator))
         )
 
         if factor > other:
@@ -58,17 +48,10 @@ def simplify_broken(numerator: int, denominator: int, part: int) -> int:
 
     while numerator_left != 0 or denominator_left != 0:
         invariant(
-            factor > 0
-            and denominator > 0
+            factor > 0 and denominator > 0
             and (part == 0 or part == 1)
             and numerator == numerator_left + factor * reduced_numerator
             and denominator == denominator_left + factor * reduced_denominator
-            and a == (p + q) * factor
-            and denominator == (r + s) * factor
-            and p * s - q * r == 1
-            and ((numerator > 0 and a == numerator)
-                 or (numerator < 0 and a == -numerator)
-                 or (numerator == 0 and a == denominator))
         )
 
         if numerator_left > 0:
@@ -84,4 +67,4 @@ def simplify_broken(numerator: int, denominator: int, part: int) -> int:
 
     if part == 0:
         return reduced_numerator
-    return reduced_denominator
+    return denominator
