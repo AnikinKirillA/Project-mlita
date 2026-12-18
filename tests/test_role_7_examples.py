@@ -7,6 +7,7 @@ import pytest
 from _formula_oracle import evaluate
 from verifier.nodes import VCKind, VCStatus
 from verifier.parser import parse_program
+from verifier.propositional_solver import check_propositional_vc
 from verifier.vc_generator import generate_vcs
 from verifier.z3_adapter import check_vcs
 
@@ -254,3 +255,37 @@ def test_broken_simplify_changes_the_fraction():
 
     assert (numerator, denominator) == (3, 24)
     assert Fraction(numerator, denominator) != Fraction(18, 24)
+
+
+@pytest.mark.parametrize("left", range(4))
+@pytest.mark.parametrize("right", range(4))
+def test_binary_less_than_for_all_two_bit_numbers(left, right):
+    a_high, a_low = map(bool, divmod(left, 2))
+    b_high, b_low = map(bool, divmod(right, 2))
+
+    compare = load_example("binary_less_than")
+    assert compare(a_high, a_low, b_high, b_low) is (left < right)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected_status"),
+    [
+        ("binary_less_than", VCStatus.VALID),
+        ("binary_less_than_broken", VCStatus.INVALID),
+    ],
+)
+def test_binary_less_than_verdict(name, expected_status):
+    program, [smt] = verify_example(f"{name}.txt")
+    [condition] = generate_vcs(program)
+    sat = check_propositional_vc(condition, program)
+
+    assert condition.kind is VCKind.MAIN
+    assert sat is not None
+    assert sat.status is smt.status is expected_status
+    if expected_status is VCStatus.INVALID:
+        counterexample = {"a_high": True, "a_low": False, "b_high": False, "b_low": True}
+        expected_model = {name: str(value) for name, value in counterexample.items()}
+        assert sat.counterexample == smt.counterexample == expected_model
+        actual = load_example(name)(**counterexample)
+        assert actual is True
+        assert not evaluate(program.ensures, {**counterexample, "result": actual})

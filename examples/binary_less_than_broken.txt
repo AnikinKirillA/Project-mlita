@@ -1,0 +1,11 @@
+@requires("True")
+@ensures(
+    "(a_high != b_high and result == b_high)"
+    " or (a_high == b_high and result == (not a_low and b_low))"
+)
+def binary_less_than_broken(a_high: bool, a_low: bool, b_high: bool, b_low: bool) -> bool:
+    if not a_high and b_high:
+        return True
+    if not a_low and b_low:
+        return True
+    return False
