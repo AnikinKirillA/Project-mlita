@@ -48,7 +48,7 @@ def test_invalid_contract_reports_counterexample(tmp_path):
     result = cli("-i", str(path))
     assert result.returncode == 0
     assert "Программа не прошла проверку!" in result.stdout
-    assert "Контрпример:" in result.stdout
+    assert "КОНТРПРИМЕР:" in result.stdout
     assert "        x = 0" in result.stdout.splitlines()
 
 
