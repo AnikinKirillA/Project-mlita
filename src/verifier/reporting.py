@@ -1,9 +1,11 @@
 """Текст отчёта о верификации для CLI и GUI."""
 
 from .nodes import (
+    ArithmeticOp,
     BinaryExpr,
     BoolConst,
     Compare,
+    CompareOp,
     Expr,
     Formula,
     IntConst,
@@ -48,20 +50,25 @@ VC_HEADINGS = {
     VCStatus.UNKNOWN: ("Условия, для которых не удалось установить корректность: ", "#d3444e"),
 }
 
-# def format_formula(node: Formula | Expr) -> str:
-#     """Преобразует формулу VC в текст, сохраняя порядок операций."""
-#     match node:
-#         case Variable(name):
-#             return name
-#         case BoolConst(value) | IntConst(value):
-#             return str(value)
-#         case Not(operand):
-#             return f"(not {format_formula(operand)})"
-#         case BinaryExpr(op, left, right) | Compare(op, left, right) | LogicExpr(op, left, right):
-#             symbol = "→" if op is LogicOp.IMPLIES else op.value
-#             return f"({format_formula(left)} {symbol} {format_formula(right)})"
+_OPERATOR_PRECEDENCE = {
+    LogicOp.IMPLIES: 1,
+    LogicOp.OR: 2,
+    LogicOp.AND: 3,
+    ArithmeticOp.ADD: 6,
+    ArithmeticOp.SUB: 6,
+    ArithmeticOp.MUL: 7,
+}
+_NOT_PRECEDENCE = 4
+_COMPARISON_PRECEDENCE = 5
 
-#     raise TypeError(f"Неподдерживаемый узел формулы: {type(node).__name__}")
+_NEGATED_COMPARISON = {
+    CompareOp.EQ: CompareOp.NE,
+    CompareOp.NE: CompareOp.EQ,
+    CompareOp.LT: CompareOp.GE,
+    CompareOp.LE: CompareOp.GT,
+    CompareOp.GT: CompareOp.LE,
+    CompareOp.GE: CompareOp.LT,
+}
 
 def flatten_logic(node: Formula, op: LogicOp) -> list[Formula]:
     match node:
@@ -70,10 +77,9 @@ def flatten_logic(node: Formula, op: LogicOp) -> list[Formula]:
         case _:
             return [node]
 
-def format_formula(node: Formula | Expr, level: int = 0) -> str:
-    """Форматирует формулу VC с учётом уровня вложенности."""
-    indent = "    " * level
-    inner_indent = "    " * (level + 1)
+
+def format_formula(node: Formula | Expr, level: int = 0, *, min_precedence: int = 0) -> str:
+    """Форматирует формулу VC с учётом приоритета операций."""
 
     match node:
         case Variable(name):
@@ -82,36 +88,62 @@ def format_formula(node: Formula | Expr, level: int = 0) -> str:
         case BoolConst(value) | IntConst(value):
             return str(value)
 
-        case Not(operand):
-            return f"(not {format_formula(operand, level)})"
+        case Not(Not(operand)):
+            return format_formula(operand, level, min_precedence=min_precedence)
 
-        case BinaryExpr(op, left, right) | Compare(op, left, right):
-            return (
-                f"({format_formula(left, level)} "
-                f"{op.value} "
-                f"{format_formula(right, level)})"
-            )
+        case Not(Compare(op, left, right)):
+            comparison = Compare(_NEGATED_COMPARISON[op], left, right)
+            return format_formula(comparison, level, min_precedence=min_precedence)
+
+        case Not(operand):
+            operand_text = format_formula(operand, level, min_precedence=_NOT_PRECEDENCE)
+            text = f"not {operand_text}"
+            return f"({text})" if _NOT_PRECEDENCE < min_precedence else text
+
+        case BinaryExpr(op, left, right):
+            precedence = _OPERATOR_PRECEDENCE[op]
+            left_text = format_formula(left, level, min_precedence=precedence)
+            right_precedence = precedence + 1 if op is ArithmeticOp.SUB else precedence
+            right_text = format_formula(right, level, min_precedence=right_precedence)
+            text = f"{left_text} {op.value} {right_text}"
+            return f"({text})" if precedence < min_precedence else text
+
+        case Compare(op, left, right):
+            # В сравнении явно выделяем арифметические операнды целиком.
+            operand_precedence = _OPERATOR_PRECEDENCE[ArithmeticOp.MUL] + 1
+            left_text = format_formula(left, level, min_precedence=operand_precedence)
+            right_text = format_formula(right, level, min_precedence=operand_precedence)
+            text = f"{left_text} {op.value} {right_text}"
+            return f"({text})" if _COMPARISON_PRECEDENCE < min_precedence else text
 
         case LogicExpr(op, left, right):
+            precedence = _OPERATOR_PRECEDENCE[op]
+            parenthesized = precedence < min_precedence
+            content_level = level + 1 if parenthesized else level
+            indent = "    " * content_level
+
             if op is LogicOp.IMPLIES:
-                return (
-                    f"(\n"
-                    f"{inner_indent}{format_formula(left, level + 1)}\n"
-                    f"{inner_indent}->\n"
-                    f"{inner_indent}{format_formula(right, level + 1)}\n"
-                    f"{indent})"
+                operand_level = content_level + 1
+                operand_indent = "    " * operand_level
+                operands = []
+                for operand in (left, right):
+                    operand_text = format_formula(operand, operand_level)
+                    if "\n" in operand_text:
+                        operands.append(f"(\n{operand_indent}{operand_text}\n{indent})")
+                    else:
+                        operands.append(f"({operand_text})")
+                content = " -> ".join(operands)
+            else:
+                separator = f"\n{indent}{op.value} "
+                content = separator.join(
+                    format_formula(operand, content_level, min_precedence=precedence)
+                    for operand in flatten_logic(node, op)
                 )
 
-            operands = flatten_logic(node, op)
-
-            separator = f"\n{inner_indent}{op.value} "
-
-            content = separator.join(
-                format_formula(operand, level + 1)
-                for operand in operands
-            )
-
-            return f"(\n{inner_indent}{content}\n{indent})"
+            if parenthesized:
+                closing_indent = "    " * level
+                return f"(\n{indent}{content}\n{closing_indent})"
+            return content
 
     raise TypeError(
         f"Неподдерживаемый узел формулы: {type(node).__name__}"
